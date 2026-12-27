@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camisa Collection</title>
+<meta name="claude:search" content="Catálogo pessoal de camisas de futebol. Permite cadastrar camisas com fotos, filtrar, favoritar, ver estatísticas e exportar. Visual escuro azul-marinho com dourado.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#08101f;--sf:#101b31;--ln:#233252;--tx:#eef1f8;--mu:#93a0bd;--au:#d9b45b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,h3,.n,.logo{font-family:'Barlow Condensed',Impact,sans-serif;line-height:1.1;margin:0 0 12px}h1{font-size:2.4rem}h2{margin-top:28px}
+header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:14px 4vw;border-bottom:2px solid var(--au)}.logo{font-size:1.6rem;color:var(--au);margin:0 auto 0 0}
+a{color:inherit;text-decoration:none}nav a{color:var(--mu);font-weight:600}nav a.on{color:var(--au)}
+main{max-width:1150px;margin:auto;padding:24px 4vw 60px}
+.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.box,.card{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.card{padding:0;overflow:hidden}.card:hover{border-color:var(--au)}.ph{aspect-ratio:4/5;width:100%;object-fit:contain;background:#050a15;display:grid;place-items:center;color:var(--mu)}.card div.i{padding:10px 12px}
+.list{grid-template-columns:1fr}.list .card{display:flex}.list .ph{width:100px;flex:none}
+.n{font-size:2rem;color:var(--au);margin:0}small,.mu{color:var(--mu)}
+input,select,textarea,button,.btn{font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:9px 12px;width:100%}
+button,.btn{width:auto;cursor:pointer;display:inline-block}.p{background:var(--au);color:#08101f;border-color:var(--au);font-weight:600}
+:focus-visible{outline:2px solid #5aa2ff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.f{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.f label{color:var(--mu);font-size:.9rem}.w{grid-column:1/-1}
+.bar{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;margin:5px 0}.bar i{height:10px;background:var(--au);border-radius:3px;display:block}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 18px;border-radius:8px;display:none;z-index:9;max-width:90vw}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px}dt{color:var(--mu)}dd{margin:0}
+</style></head><body>
+<header><p class="logo">CAMISA COLLECTION</p><nav class="row" style="margin:0;gap:16px"><a href="#painel">Painel</a><a href="#colecao">Coleção</a><a href="#nova">Cadastrar</a><a href="#estatisticas">Estatísticas</a><a href="#perfil">Perfil</a></nav></header>
+<main id="m"><p>Carregando sua coleção…</p></main><div id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),m=$('#m');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const img=(s,c='ph')=>/^data:image\//.test(s||'')?`<img class="${c}" src="${esc(s)}" alt="Foto da camisa">`:`<div class="${c}">Sem foto</div>`;
+let db,dl,base,items=[],perfil={},view='grid',filt={},tt;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4000)};
+const fail=e=>toast('Não foi possível concluir: '+(e&&(e.message||e.code)||'tente novamente'));
+const F=[['nome','Clube ou seleção *'],['categoria','Categoria',['Clube','Seleção']],['pais','País *'],['temporada','Temporada *'],['uniforme','Uniforme',['Titular','Reserva','Terceiro']],['marca','Fabricante *'],['jogador','Jogador'],['numero','Número','n'],['tamanho','Tamanho',['P','M','G','GG','XG','PP','Infantil']],['estado','Conservação',['Nova com etiqueta','Excelente','Muito boa','Boa','Regular']],['tipo','Tipo de camisa',['Torcedor','Jogador','Retrô']],['ano','Ano de aquisição','n'],['data','Data de aquisição','d'],['pago','Valor pago (R$)','n'],['valor','Valor estimado (R$)','n'],['historia','História ou descrição','t'],['obs','Observações particulares','t']];
+const col=()=>db.collection(base),fotos=()=>db.collection(base+'/lists/fotos'),pdoc=()=>db.doc(base+'/lists/perfil/eu');
+const card=x=>`<a class="card" href="#camisa-${esc(x.id)}">${img(x.thumb)}<div class="i"><h3>${x.fav?'★ ':''}${esc(x.nome)}</h3><small>${esc(x.temporada)}, ${esc(x.uniforme)}, ${esc(x.marca)}<br>${x.jogador||x.numero?esc(x.jogador)+' '+esc(x.numero)+'<br>':''}${esc(x.estado)}${x.rara?', rara':''}</small></div></a>`;
+const sum=k=>items.reduce((a,x)=>a+(+x[k]||0),0);
+const recent=()=>[...items].sort((a,b)=>b.criado-a.criado);
+const group=k=>{const o={};items.forEach(x=>o[x[k]||'—']=(o[x[k]||'—']||0)+1);return Object.entries(o).sort((a,b)=>b[1]-a[1])};
+const bars=(rows,f=v=>v)=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([k,v])=>`<div class="bar"><small>${esc(k)}</small><span><i style="width:${v/max*100}%"></i></span><small>${f(v)}</small></div>`).join('')||'<p class="mu">Sem dados ainda.</p>'};
+const empty='<div class="box"><p>Sua coleção está vazia.</p><a class="btn p" href="#nova">Cadastrar primeira camisa</a></div>';
+function evolucao(){const months=[...new Set(items.flatMap(x=>(x.hist||[]).map(h=>h.d.slice(0,7))))].sort();return months.map(mes=>[mes,items.reduce((a,x)=>{const h=(x.hist||[]).filter(h=>h.d.slice(0,7)<=mes).pop();return a+(h?+h.v:0)},0)])}
+function render(){
+ if(!base)return;const [r,id]=(location.hash.slice(1)||'painel').split('-'),x=items.find(i=>i.id===id);
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+r));
+ if(r==='colecao')return colecao();
+ if(r==='nova')return form();
+ if(r==='editar'&&x)return form(x);
+ if(r==='camisa'&&x)return detalhe(x);
+ if(r==='estatisticas'){m.innerHTML=`<h1>Estatísticas</h1><div class="g"><div class="box">Total investido<p class="n">${brl(sum('pago'))}</p></div><div class="box">Valor estimado<p class="n">${brl(sum('valor'))}</p></div></div><h2>Evolução do valor estimado</h2>${bars(evolucao(),brl)}`+[['nome','clube ou seleção'],['temporada','temporada'],['pais','país'],['marca','fabricante']].map(([k,l])=>`<h2>Por ${l}</h2>${bars(group(k))}`).join('');return}
+ if(r==='perfil')return perf();
+ const rec=recent(),raras=items.filter(i=>i.rara);
+ m.innerHTML=`<h1>${perfil.nome?'Acervo de '+esc(perfil.nome):'Seu acervo'}</h1><p class="mu">${esc(perfil.bio)}</p><div class="g">${[['Camisas',items.length],['De times',items.filter(i=>i.categoria==='Clube').length],['De seleções',items.filter(i=>i.categoria==='Seleção').length],['De jogadores',items.filter(i=>i.jogador).length],['Raras',raras.length],['Valor estimado',brl(sum('valor'))]].map(([l,v])=>`<div class="box">${l}<p class="n">${v}</p></div>`).join('')}</div>${items.length?`<p>Última adicionada: <a href="#camisa-${esc(rec[0].id)}"><b>${esc(rec[0].nome)} ${esc(rec[0].temporada)}</b></a></p><h2>Recém-cadastradas</h2><div class="g">${rec.slice(0,4).map(card).join('')}</div>${raras.length?`<h2>Camisas raras</h2><div class="g">${raras.map(card).join('')}</div>`:''}`:'<h2></h2>'+empty}`}
+function colecao(){
+ const keys=[['clube','Clube'],['selecao','Seleção'],['pais','País'],['temporada','Temporada'],['marca','Marca'],['uniforme','Uniforme'],['estado','Conservação']];
+ const get=(x,k)=>k==='clube'?(x.categoria==='Clube'?x.nome:''):k==='selecao'?(x.categoria==='Seleção'?x.nome:''):x[k];
+ m.innerHTML=`<h1>Minha coleção</h1><div class="f"><input id="q" placeholder="Buscar time, jogador ou temporada" aria-label="Buscar" value="${esc(filt.q)}">${keys.map(([k,l])=>`<select data-k="${k}" aria-label="${l}"><option value="">${l}: todos</option>${[...new Set(items.map(x=>get(x,k)).filter(Boolean))].sort().map(v=>`<option ${filt[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`).join('')}<select data-k="marcada" aria-label="Marcação"><option value="">Todas</option><option value="fav" ${filt.marcada==='fav'?'selected':''}>Favoritas</option><option value="rara" ${filt.marcada==='rara'?'selected':''}>Raras</option></select></div><p class="row"><button id="v">Alternar grade/lista</button></p><div id="res"></div>`;
+ const show=()=>{const q=(filt.q||'').toLowerCase(),l=recent().filter(x=>(x.nome+' '+x.jogador+' '+x.temporada).toLowerCase().includes(q)&&keys.every(([k])=>!filt[k]||get(x,k)===filt[k])&&(!filt.marcada||x[filt.marcada]));$('#res').className=l.length?'g '+(view==='list'?'list':''):'';$('#res').innerHTML=l.map(card).join('')||(items.length?'<p>Nenhuma camisa com esses filtros.</p>':empty)};
+ $('#q').oninput=e=>{filt.q=e.target.value;show()};m.querySelectorAll('select').forEach(s=>s.onchange=()=>{filt[s.dataset.k]=s.value;show()});$('#v').onclick=()=>{view=view==='grid'?'list':'grid';show()};show()}
+function shrink(file,max,limit){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{let s=Math.min(1,max/Math.max(i.width,i.height)),q=.8,d;const c=document.createElement('canvas');do{c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);s*=.85;q=Math.max(.5,q-.07)}while(d.length>limit);URL.revokeObjectURL(u);ok(d)};i.onerror=()=>no(Error('imagem inválida'));i.src=u})}
+function form(x){
+ const v=x||{},opts=k=>[...new Set(items.map(i=>i[k]).filter(Boolean))].map(o=>`<option value="${esc(o)}">`).join('');
+ m.innerHTML=`<h1>${x?'Editar camisa':'Cadastrar camisa'}</h1><form class="f">${F.map(([k,l,t])=>`<label class="${t==='t'?'w':''}">${l}${Array.isArray(t)?`<select name="${k}">${t.map(o=>`<option ${v[k]===o?'selected':''}>${o}</option>`).join('')}</select>`:t==='t'?`<textarea name="${k}" rows="3" maxlength="3000">${esc(v[k])}</textarea>`:`<input name="${k}" type="${t==='n'?'number':t==='d'?'date':'text'}" ${t==='n'?'min="0" step="any"':'maxlength="80"'} ${l.includes('*')?'required':''} list="l-${k}" value="${esc(v[k])}"><datalist id="l-${k}">${opts(k)}</datalist>`}</label>`).join('')}<label>Foto da frente<input type="file" accept="image/*" name="frente"></label><label>Foto das costas<input type="file" accept="image/*" name="costas"></label><label>Outras fotos<input type="file" accept="image/*" name="extras" multiple></label>${x?'<label class="w"><input type="checkbox" name="trocar" style="width:auto"> Substituir as fotos atuais pelas selecionadas</label>':''}<div class="w"><button class="p">Salvar camisa</button></div></form>`;
+ const f=m.querySelector('form');f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');
+  const o={...v};F.forEach(([k])=>o[k]=f.elements[k].value.trim());
+  if(!o.nome||!o.pais||!o.temporada||!o.marca)return toast('Preencha os campos com *.');
+  b.disabled=true;b.textContent='Salvando…';
+  try{const files=[...f.frente.files,...f.costas.files,...f.extras.files],trocar=x&&f.trocar.checked&&files.length;
+   const id=x?x.id:uid(),ids=trocar?[]:[...(v.fotos||[])];
+   for(const file of files){const p=uid();await fotos().doc(p).set({d:await shrink(file,1000,130000)});ids.push(p)}
+   if(files.length&&(trocar||!v.thumb))o.thumb=await shrink(files[0],400,35000);
+   const hoje=new Date().toISOString().slice(0,10);o.hist=[...(v.hist||[])];
+   if(!x||+v.valor!==+o.valor)o.hist.push({d:hoje,v:+o.valor||0});
+   o.fotos=ids;o.criado=v.criado||Date.now();delete o.id;
+   await col().doc(id).set(o);
+   if(trocar)for(const p of v.fotos||[])await fotos().doc(p).delete();
+   items=[...items.filter(i=>i.id!==id),{...o,id}];toast('Camisa salva.');location.hash='camisa-'+id;
+  }catch(err){fail(err);b.disabled=false;b.textContent='Salvar camisa'}}}
+async function detalhe(x){
+ m.innerHTML=`<h1>${esc(x.nome)} ${esc(x.temporada)}</h1><div class="row"><button id="fav">${x.fav?'★ Favorita':'☆ Favoritar'}</button><button id="rara">${x.rara?'◆ Rara':'◇ Marcar como rara'}</button><a class="btn" href="#editar-${esc(x.id)}">Editar</a><button id="del">Excluir</button></div><div class="f"><div><div id="big">${img(x.thumb)}</div><div class="row" id="th"></div></div><dl>${F.slice(1).filter(f=>f[2]!=='t').map(([k,l])=>`<dt>${l.replace(' *','')}</dt><dd>${k==='pago'||k==='valor'?brl(x[k]):esc(k==='data'&&x[k]?x[k].split('-').reverse().join('/'):x[k])||'—'}</dd>`).join('')}</dl></div><h2>História</h2><p style="white-space:pre-wrap">${esc(x.historia)||'—'}</p><h2>Observações particulares</h2><p style="white-space:pre-wrap">${esc(x.obs)||'—'}</p>`;
+ const mark=async k=>{try{const o={...x,[k]:!x[k]};delete o.id;await col().doc(x.id).set(o);x[k]=!x[k];toast('Atualizado.');render()}catch(e){fail(e)}};
+ $('#fav').onclick=()=>mark('fav');$('#rara').onclick=()=>mark('rara');
+ let sure;$('#del').onclick=async e=>{if(!sure){sure=1;e.target.textContent='Clique de novo para excluir';return}try{await col().doc(x.id).delete();for(const p of x.fotos||[])await fotos().doc(p).delete();items=items.filter(i=>i.id!==x.id);toast('Camisa excluída.');location.hash='colecao'}catch(err){fail(err)}};
+ const th=$('#th'),big=$('#big');let first=1;
+ try{for(const p of x.fotos||[]){const s=await fotos().doc(p).get();if(!s.exists||!th.isConnected)continue;const d=s.data().d;if(first){big.innerHTML=img(d);first=0}const b=document.createElement('button');b.innerHTML=img(d,'ph');b.style.cssText='width:70px;padding:2px';b.onclick=()=>big.innerHTML=img(d);th.append(b)}}catch(e){fail(e)}}
+function perf(){
+ m.innerHTML=`<h1>Perfil do colecionador</h1><form class="f"><label>Nome<input name="nome" maxlength="50" value="${esc(perfil.nome)}"></label><label class="w">Sobre a coleção<textarea name="bio" maxlength="300">${esc(perfil.bio)}</textarea></label><div><button class="p">Salvar perfil</button></div></form><h2>Exportar e backup</h2><div class="row"><button id="xl">Exportar Excel</button><button id="pdf">Exportar PDF</button><button id="bk">Baixar backup</button></div><label>Restaurar backup (.json)<input type="file" id="rs" accept=".json"></label>`;
+ const f=m.querySelector('form');f.onsubmit=async e=>{e.preventDefault();try{const o={nome:f.elements.nome.value.trim(),bio:f.bio.value.trim()};await pdoc().set(o);perfil=o;toast('Perfil salvo.')}catch(err){fail(err)}};
+ const save=async(filename,data)=>{if(!dl)return toast('Downloads indisponíveis nesta visualização.');try{await dl.save({filename,data})}catch(e){fail(e)}};
+ $('#xl').onclick=()=>{try{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(items.map(x=>Object.fromEntries(F.map(([k,l])=>[l.replace(' *',''),x[k]||''])))),'Coleção');save('camisa-collection.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))}catch(e){fail(e)}};
+ $('#pdf').onclick=()=>{try{const d=new jspdf.jsPDF();d.setFontSize(16);d.text('Camisa Collection',14,16);d.setFontSize(10);let y=26;items.forEach(x=>{const t=d.splitTextToSize(`${x.nome} ${x.temporada} | ${x.uniforme} | ${x.marca} | ${x.jogador||''} ${x.numero||''} | ${x.tamanho} | ${x.estado} | ${brl(x.valor)}`,180);if(y+t.length*5>285){d.addPage();y=16}d.text(t,14,y);y+=t.length*5+3});save('camisa-collection.pdf',d.output('blob'))}catch(e){fail(e)}};
+ $('#bk').onclick=async()=>{try{const s=await fotos().get();save('backup-camisas.json',JSON.stringify({perfil,camisas:items,fotos:s.docs.map(d=>({id:d.id,d:d.data().d}))}))}catch(e){fail(e)}};
+ $('#rs').onchange=async e=>{try{const b=JSON.parse(await e.target.files[0].text()),ok=i=>/^[a-z0-9]+$/i.test(i);if(!Array.isArray(b.camisas))throw Error('arquivo não é um backup');toast('Restaurando…');for(const p of b.fotos||[])if(ok(p.id))await fotos().doc(p.id).set({d:p.d});for(const{id,...o}of b.camisas)if(ok(id))await col().doc(id).set(o);if(b.perfil){await pdoc().set(b.perfil);perfil=b.perfil}toast('Backup restaurado.')}catch(err){fail(err)}}}
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+(async()=>{const no=()=>m.innerHTML='<h1>Entre para ver sua coleção</h1><p>Abra esta página publicada no claude.ai com sua conta. O acervo não é carregado sem login.</p>';
+ try{const c=window.claude;if(!c)return no();db=await c.use('db');const u=await c.use('user');dl=await c.use('downloads');const id=db&&u&&await u.id();if(!id)return no();base='data/users/'+id;
+  try{const p=await pdoc().get();if(p.exists)perfil={...p.data()}}catch(e){fail(e)}
+  col().onSnapshot(s=>{items=s.docs.map(d=>({...d.data(),id:d.id}));if(!/^#(nova|editar|perfil)/.test(location.hash))render()},fail);
+  if(/^#(nova|perfil)/.test(location.hash))render()}catch(e){fail(e);no()}})();
+</script></body></html>

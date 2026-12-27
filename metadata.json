@@ -1,0 +1,6 @@
+{
+  "name": "Camisa Collection",
+  "description": "Catálogo pessoal de camisas de futebol com fotos, filtros, favoritas, raras, estatísticas, histórico de valorização e exportação.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

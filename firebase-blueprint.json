@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "CollectorProfile": {
+      "title": "CollectorProfile",
+      "description": "Public-free personal collector profile without PII stored inside the user namespace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nome": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "nome", "bio", "updatedAt"]
+    },
+    "Camisa": {
+      "title": "Camisa",
+      "description": "A football jersey entry in a collector's personal catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "categoria": {
+          "type": "string",
+          "enum": ["Clube", "Seleção"]
+        },
+        "pais": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "temporada": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "uniforme": {
+          "type": "string",
+          "enum": ["Titular", "Reserva", "Terceiro"]
+        },
+        "marca": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "jogador": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "numero": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "tamanho": {
+          "type": "string",
+          "enum": ["PP", "P", "M", "G", "GG", "XG", "Infantil"]
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["Nova com etiqueta", "Excelente", "Muito boa", "Boa", "Regular"]
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["Torcedor", "Jogador", "Retrô"]
+        },
+        "ano": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "pago": {
+          "type": "number"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "historia": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "obs": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "fav": {
+          "type": "boolean"
+        },
+        "rara": {
+          "type": "boolean"
+        },
+        "thumb": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "fotoIds": {
+          "type": "array",
+          "description": "Bounded list of up to 12 photo document IDs referencing /users/{userId}/fotos/{fotoId}."
+        },
+        "hist": {
+          "type": "array",
+          "description": "Bounded list of up to 50 value history entries containing date string d and numeric value v."
+        },
+        "criado": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "nome",
+        "categoria",
+        "pais",
+        "temporada",
+        "uniforme",
+        "marca",
+        "jogador",
+        "numero",
+        "tamanho",
+        "estado",
+        "tipo",
+        "ano",
+        "data",
+        "pago",
+        "valor",
+        "historia",
+        "obs",
+        "fav",
+        "rara",
+        "thumb",
+        "fotoIds",
+        "hist",
+        "criado",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CamisaFoto": {
+      "title": "CamisaFoto",
+      "description": "Compressed JPEG image data URL stored separately from jersey list documents for read efficiency.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "camisaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "d": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220000
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "camisaId", "d", "order", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": "CollectorProfile",
+      "description": "Collector profile document (keyed at 'info') scoped strictly to the owning user."
+    },
+    "/users/{userId}/camisas/{camisaId}": {
+      "schema": "Camisa",
+      "description": "Personal football jersey collection entries scoped strictly to the owning user."
+    },
+    "/users/{userId}/fotos/{fotoId}": {
+      "schema": "CamisaFoto",
+      "description": "Compressed JPEG photos attached to jerseys, stored separately for fast list queries."
+    }
+  }
+}

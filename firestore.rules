@@ -1,0 +1,213 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Reusable Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isImageDataUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (
+          val.size() == 0
+          || val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Mirroring firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidCollectorProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'nome', 'bio', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nome', 'bio', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.nome is string
+        && data.nome.size() <= 50
+        && data.bio is string
+        && data.bio.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['d', 'v'])
+        && entry.keys().hasOnly(['d', 'v'])
+        && entry.d is string
+        && entry.d.size() >= 4
+        && entry.d.size() <= 20
+        && entry.v is number
+        && entry.v >= 0
+        && entry.v <= 100000000;
+    }
+
+    function isValidCamisa(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
+          'marca', 'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano',
+          'data', 'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
+          'fotoIds', 'hist', 'criado', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
+          'marca', 'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano',
+          'data', 'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
+          'fotoIds', 'hist', 'criado', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.nome is string && data.nome.size() >= 1 && data.nome.size() <= 80
+        && data.categoria in ['Clube', 'Seleção']
+        && data.pais is string && data.pais.size() >= 1 && data.pais.size() <= 80
+        && data.temporada is string && data.temporada.size() >= 1 && data.temporada.size() <= 80
+        && data.uniforme in ['Titular', 'Reserva', 'Terceiro']
+        && data.marca is string && data.marca.size() >= 1 && data.marca.size() <= 80
+        && data.jogador is string && data.jogador.size() <= 80
+        && data.numero is string && data.numero.size() <= 20
+        && data.tamanho in ['PP', 'P', 'M', 'G', 'GG', 'XG', 'Infantil']
+        && data.estado in ['Nova com etiqueta', 'Excelente', 'Muito boa', 'Boa', 'Regular']
+        && data.tipo in ['Torcedor', 'Jogador', 'Retrô']
+        && data.ano is string && data.ano.size() <= 20
+        && data.data is string && data.data.size() <= 20
+        && data.pago is number && data.pago >= 0 && data.pago <= 100000000
+        && data.valor is number && data.valor >= 0 && data.valor <= 100000000
+        && data.historia is string && data.historia.size() <= 3000
+        && data.obs is string && data.obs.size() <= 3000
+        && data.fav is bool
+        && data.rara is bool
+        && isImageDataUrl(data.thumb, 60000)
+        && data.fotoIds is list
+        && data.fotoIds.size() <= 12
+        && (data.fotoIds.size() == 0 || isValidId(data.fotoIds[0]))
+        && data.hist is list
+        && data.hist.size() <= 50
+        && (data.hist.size() == 0 || isValidHistEntry(data.hist[0]))
+        && data.criado is number && data.criado > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCamisaFoto(data, userId) {
+      return data.keys().hasAll(['ownerId', 'camisaId', 'd', 'order', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'camisaId', 'd', 'order', 'createdAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.camisaId is string
+        && isValidId(data.camisaId)
+        && data.d is string
+        && data.d.size() >= 1
+        && data.d.size() <= 220000
+        && data.d.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.order is number && data.order >= 0 && data.order <= 50
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isOwner(userId) && isValidId(profileId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'info'
+        && isValidCollectorProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'info'
+        && isValidCollectorProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'bio', 'updatedAt']);
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'info';
+    }
+
+    match /users/{userId}/camisas/{camisaId} {
+      allow get: if isOwner(userId) && isValidId(camisaId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(camisaId)
+        && isValidCamisa(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(camisaId)
+        && isValidCamisa(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().criado == existing().criado
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['fav', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['rara', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'nome', 'categoria', 'pais', 'temporada', 'uniforme', 'marca',
+            'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano', 'data',
+            'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
+            'fotoIds', 'hist', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(camisaId);
+    }
+
+    match /users/{userId}/fotos/{fotoId} {
+      allow get: if isOwner(userId) && isValidId(fotoId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(fotoId)
+        && isValidCamisaFoto(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(fotoId);
+    }
+  }
+}
