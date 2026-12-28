@@ -1,12 +1,11 @@
 import { ArrowLeft, Diamond, Pencil, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getFotoById } from '../lib/firestoreService';
+import { getLocalFotoById } from '../lib/localCollectionService';
 import { brl, formatDateBR, safeImageSrc } from '../lib/format';
 import type { Camisa } from '../types/collection';
 import { JerseyPlaceholder } from './JerseyCard';
 
 interface JerseyDetailViewProps {
-  userId: string;
   camisa: Camisa;
   onToggleFlag: (flag: 'fav' | 'rara') => Promise<void>;
   onDelete: () => Promise<void>;
@@ -15,7 +14,6 @@ interface JerseyDetailViewProps {
 }
 
 export function JerseyDetailView({
-  userId,
   camisa,
   onToggleFlag,
   onDelete,
@@ -38,7 +36,7 @@ export function JerseyDetailView({
     if (!camisa.fotoIds?.length) return;
 
     setLoadingPhotos(true);
-    Promise.all(camisa.fotoIds.map((id) => getFotoById(userId, id)))
+    Promise.all(camisa.fotoIds.map((id) => getLocalFotoById(id)))
       .then((results) => {
         if (!active) return;
         const valid = results
@@ -59,7 +57,7 @@ export function JerseyDetailView({
     return () => {
       active = false;
     };
-  }, [userId, camisa.id, camisa.thumb, camisa.fotoIds]);
+  }, [camisa.id, camisa.thumb, camisa.fotoIds]);
 
   const activePhoto = photos[activeIndex] ?? safeImageSrc(camisa.thumb);
 

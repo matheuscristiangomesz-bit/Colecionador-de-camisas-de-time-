@@ -1,17 +1,15 @@
-import { Download, FileSpreadsheet, FileText, Loader2, LogOut, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, Loader2, Upload } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { type Camisa, type CollectorProfile, SCHEMA_LIMITS } from '../types/collection';
 
 interface ProfileViewProps {
   profile: CollectorProfile | null;
-  userEmail: string | null;
   items: Camisa[];
   onSaveProfile: (nome: string, bio: string) => Promise<void>;
   onExportExcel: () => void;
   onExportPdf: () => void;
   onExportBackup: () => Promise<void>;
   onRestoreBackup: (file: File) => Promise<void>;
-  onLogout: () => Promise<void>;
 }
 
 const INPUT_CLASS =
@@ -19,14 +17,12 @@ const INPUT_CLASS =
 
 export function ProfileView({
   profile,
-  userEmail,
   items,
   onSaveProfile,
   onExportExcel,
   onExportPdf,
   onExportBackup,
   onRestoreBackup,
-  onLogout,
 }: ProfileViewProps) {
   const [nome, setNome] = useState(profile?.nome ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
@@ -72,19 +68,11 @@ export function ProfileView({
 
   return (
     <div className="space-y-8 max-w-3xl">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Perfil do colecionador</h1>
-          {userEmail && <p className="text-sm text-[#93a0bd]">{userEmail}</p>}
-        </div>
-        <button
-          type="button"
-          onClick={() => void onLogout()}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-md border border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <LogOut className="w-4 h-4" aria-hidden="true" />
-          <span>Sair</span>
-        </button>
+      <div className="space-y-1">
+        <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Perfil do colecionador</h1>
+        <p className="text-sm text-[#93a0bd]">
+          Os dados ficam salvos neste navegador. Use o backup JSON para transferir ou guardar uma cópia.
+        </p>
       </div>
 
       <form
