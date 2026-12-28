@@ -1,6 +1,12 @@
 import { ArrowRight, Plus } from 'lucide-react';
 import { brl } from '../lib/format';
-import type { Camisa, CollectorProfile } from '../types/collection';
+import {
+  type Camisa,
+  type CollectorProfile,
+  ITEM_KIND_LABELS,
+  ITEM_KINDS,
+  normalizeItemKind,
+} from '../types/collection';
 import { JerseyCard } from './JerseyCard';
 
 interface DashboardViewProps {
@@ -16,11 +22,12 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
   const totalValor = items.reduce((acc, i) => acc + (Number(i.valor) || 0), 0);
 
   const metrics: Array<{ label: string; value: string | number; isMoney?: boolean }> = [
-    { label: 'Camisas', value: items.length },
-    { label: 'De times', value: items.filter((i) => i.categoria === 'Clube').length },
-    { label: 'De seleções', value: items.filter((i) => i.categoria === 'Seleção').length },
-    { label: 'De jogadores', value: items.filter((i) => Boolean(i.jogador)).length },
-    { label: 'Raras', value: raras.length },
+    { label: 'Total de itens', value: items.length },
+    ...ITEM_KINDS.map((kind) => ({
+      label: ITEM_KIND_LABELS[kind],
+      value: items.filter((i) => normalizeItemKind(i.col) === kind).length,
+    })),
+    { label: 'Raros', value: raras.length },
     { label: 'Valor estimado', value: brl(totalValor), isMoney: true },
   ];
 
@@ -34,7 +41,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
           <p className="text-[#93a0bd] text-base max-w-2xl leading-relaxed">{profile.bio}</p>
         ) : (
           <p className="text-[#93a0bd] text-base max-w-2xl leading-relaxed">
-            Resumo rápido da sua coleção, adições recentes e peças raras.
+            Catálogo pessoal de camisas de futebol, cards esportivos e miniaturas de carros.
           </p>
         )}
       </div>
@@ -73,7 +80,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
         <div className="bg-[#101b31] border border-[#233252] rounded-xl p-10 text-center space-y-4">
           <h2 className="text-2xl font-bold text-[#eef1f8]">Sua coleção está vazia</h2>
           <p className="text-[#93a0bd] text-sm max-w-md mx-auto">
-            Comece cadastrando sua primeira camisa com fotos, detalhes da temporada e valor estimado.
+            Comece cadastrando sua primeira camisa, card esportivo ou miniatura de carro.
           </p>
           <button
             type="button"
@@ -81,7 +88,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d9b45b] text-[#08101f] font-semibold text-sm rounded-md hover:bg-[#e6c675] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Cadastrar primeira camisa</span>
+            <span>Cadastrar primeiro item</span>
           </button>
         </div>
       ) : null}
@@ -90,7 +97,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#233252] pt-5">
             <p className="text-sm text-[#93a0bd]">
-              Última adicionada:{' '}
+              Último adicionado:{' '}
               <a
                 href={`#camisa-${recent[0].id}`}
                 onClick={(e) => {
@@ -113,7 +120,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
           </div>
 
           <section className="space-y-4">
-            <h2 className="text-2xl font-bold text-[#eef1f8]">Recém-cadastradas</h2>
+            <h2 className="text-2xl font-bold text-[#eef1f8]">Recém-cadastrados</h2>
             <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               {recent.slice(0, 4).map((camisa) => (
                 <JerseyCard
@@ -127,7 +134,7 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
 
           {raras.length > 0 && (
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-[#eef1f8]">Camisas raras</h2>
+              <h2 className="text-2xl font-bold text-[#eef1f8]">Itens raros</h2>
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                 {raras.map((camisa) => (
                   <JerseyCard

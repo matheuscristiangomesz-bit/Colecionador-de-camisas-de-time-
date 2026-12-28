@@ -6,18 +6,23 @@ import {
   type CamisaFoto,
   type CollectorProfile,
   EXPORT_COLUMNS,
+  ITEM_KIND_LABELS,
+  normalizeItemKind,
 } from '../types/collection';
 import { brl, downloadBlob } from './format';
 
 export function exportCollectionExcel(items: Camisa[]): void {
   const rows = items.map((item) => {
-    const row: Record<string, string | number> = {};
+    const kind = normalizeItemKind(item.col);
+    const row: Record<string, string | number> = {
+      'Tipo de item': ITEM_KIND_LABELS[kind],
+    };
     for (const col of EXPORT_COLUMNS) {
       const val = item[col.key];
       row[col.label] = typeof val === 'number' ? val : String(val ?? '');
     }
-    row['Favorita'] = item.fav ? 'Sim' : 'Não';
-    row['Rara'] = item.rara ? 'Sim' : 'Não';
+    row['Favorito'] = item.fav ? 'Sim' : 'Não';
+    row['Raro'] = item.rara ? 'Sim' : 'Não';
     return row;
   });
 
@@ -26,7 +31,7 @@ export function exportCollectionExcel(items: Camisa[]): void {
   XLSX.utils.book_append_sheet(workbook, sheet, 'Coleção');
   const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
   downloadBlob(
-    'camisa-collection.xlsx',
+    'meu-acervo.xlsx',
     new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     }),
@@ -47,14 +52,14 @@ export function exportCollectionPdf(items: Camisa[], profile?: CollectorProfile 
   pdf.setTextColor(217, 180, 91);
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(17);
-  pdf.text('CAMISA COLLECTION', 14, 13);
+  pdf.text('MEU ACERVO', 14, 13);
 
   pdf.setTextColor(238, 241, 248);
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9.5);
   const subtitle = profile?.nome
-    ? `Acervo de ${profile.nome} · ${items.length} camisas`
-    : `Catálogo pessoal · ${items.length} camisas`;
+    ? `Acervo de ${profile.nome} · ${items.length} itens`
+    : `Catálogo pessoal · ${items.length} itens`;
   pdf.text(subtitle, 14, 20);
 
   const totalValor = items.reduce((acc, item) => acc + (Number(item.valor) || 0), 0);
@@ -68,17 +73,18 @@ export function exportCollectionPdf(items: Camisa[], profile?: CollectorProfile 
 
   if (items.length === 0) {
     pdf.setFontSize(11);
-    pdf.text('Nenhuma camisa cadastrada na coleção.', 14, y);
+    pdf.text('Nenhum item cadastrado na coleção.', 14, y);
   } else {
     items.forEach((item, index) => {
-      const headline = `${index + 1}. ${item.nome} ${item.temporada}${item.fav ? ' [Favorita]' : ''}${item.rara ? ' [Rara]' : ''}`;
+      const kind = normalizeItemKind(item.col);
+      const headline = `${index + 1}. [${ITEM_KIND_LABELS[kind]}] ${item.nome} ${item.temporada}${item.fav ? ' [Favorito]' : ''}${item.rara ? ' [Raro]' : ''}`;
       const details = [
         item.uniforme,
         item.marca,
         item.jogador || item.numero ? `${item.jogador} ${item.numero}`.trim() : null,
-        `Tam. ${item.tamanho}`,
-        item.estado,
-        `Estimado: ${brl(item.valor)}`,
+        item.tamanho || null,
+        item.estado || null,
+        item.valor ? `Estimado: ${brl(item.valor)}` : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -111,7 +117,7 @@ export function exportCollectionPdf(items: Camisa[], profile?: CollectorProfile 
     });
   }
 
-  pdf.save('camisa-collection.pdf');
+  pdf.save('meu-acervo.pdf');
 }
 
 export function exportBackupJson(
@@ -137,7 +143,7 @@ export function exportBackupJson(
   };
 
   const json = JSON.stringify(payload, null, 2);
-  downloadBlob('backup-camisas.json', new Blob([json], { type: 'application/json' }));
+  downloadBlob('backup-meu-acervo.json', new Blob([json], { type: 'application/json' }));
 }
 
 export function parseBackupJson(text: string): BackupPayload {
@@ -147,7 +153,7 @@ export function parseBackupJson(text: string): BackupPayload {
   }
   const obj = parsed as Partial<BackupPayload>;
   if (!Array.isArray(obj.camisas)) {
-    throw new Error('O arquivo não contém a lista de camisas esperada.');
+    throw new Error('O arquivo não contém a lista de itens esperada.');
   }
   return obj as BackupPayload;
 }

@@ -119,7 +119,7 @@ export function ProfileView({
         <div className="space-y-1">
           <h2 className="text-2xl font-bold text-[#eef1f8]">Exportar e backup</h2>
           <p className="text-sm text-[#93a0bd] tabular-nums">
-            {items.length} {items.length === 1 ? 'camisa cadastrada' : 'camisas cadastradas'} prontas para exportação.
+            {items.length} {items.length === 1 ? 'item cadastrado' : 'itens cadastrados'} pronto{items.length === 1 ? '' : 's'} para exportação.
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export function ProfileView({
             </div>
           </label>
           <p className="text-xs text-[#93a0bd]/80">
-            Compatível com backups gerados neste aplicativo ou na versão anterior do Camisa Collection.
+            Compatível com backups do Meu Acervo e da versão anterior do Camisa Collection.
           </p>
         </div>
       </section>

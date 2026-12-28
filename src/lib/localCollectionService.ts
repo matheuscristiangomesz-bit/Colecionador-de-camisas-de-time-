@@ -3,18 +3,10 @@ import {
   type Camisa,
   type CamisaFormData,
   type CamisaFoto,
-  CATEGORIAS,
-  type Categoria,
   type CollectorProfile,
-  ESTADOS,
-  type EstadoConservacao,
+  getFieldsForKind,
+  normalizeItemKind,
   SCHEMA_LIMITS,
-  TAMANHOS,
-  type Tamanho,
-  TIPOS,
-  type TipoCamisa,
-  UNIFORMES,
-  type Uniforme,
   type ValueHistoryEntry,
 } from '../types/collection';
 import {
@@ -134,11 +126,6 @@ export async function listAllLocalFotos(): Promise<CamisaFoto[]> {
   });
 }
 
-function pickEnum<T extends readonly string[]>(val: unknown, allowed: T, fallback: T[number]): T[number] {
-  const s = String(val ?? '');
-  return (allowed as readonly string[]).includes(s) ? (s as T[number]) : fallback;
-}
-
 function sanitizeHist(raw: unknown): ValueHistoryEntry[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -163,7 +150,9 @@ function writeCamisas(items: Camisa[]): void {
   try {
     localStorage.setItem(CAMISAS_STORAGE_KEY, JSON.stringify(items));
   } catch {
-    throw new Error('Espaço local cheio para salvar os dados da coleção. Exporte um backup ou reduza o número de fotos.');
+    throw new Error(
+      'Espaço local cheio para salvar os dados da coleção. Exporte um backup ou reduza o número de fotos.',
+    );
   }
 }
 
@@ -199,10 +188,36 @@ export function listLocalCamisas(): Camisa[] {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter((item): item is Camisa => Boolean(item && typeof item === 'object' && 'id' in item))
+      .filter((item): item is Partial<Camisa> & { id: string } =>
+        Boolean(item && typeof item === 'object' && 'id' in item),
+      )
       .map((item) => ({
-        ...item,
+        id: String(item.id),
         ownerId: LOCAL_USER_ID,
+        col: normalizeItemKind(item.col),
+        nome: String(item.nome ?? ''),
+        categoria: String(item.categoria ?? ''),
+        pais: String(item.pais ?? ''),
+        temporada: String(item.temporada ?? ''),
+        uniforme: String(item.uniforme ?? ''),
+        marca: String(item.marca ?? ''),
+        jogador: String(item.jogador ?? ''),
+        numero: String(item.numero ?? ''),
+        tamanho: String(item.tamanho ?? ''),
+        estado: String(item.estado ?? ''),
+        tipo: String(item.tipo ?? ''),
+        ano: String(item.ano ?? ''),
+        data: String(item.data ?? ''),
+        pago: Number(item.pago) || 0,
+        valor: Number(item.valor) || 0,
+        historia: String(item.historia ?? ''),
+        obs: String(item.obs ?? ''),
+        fav: Boolean(item.fav),
+        rara: Boolean(item.rara),
+        thumb: String(item.thumb ?? ''),
+        fotoIds: sanitizeFotoIds(item.fotoIds),
+        hist: sanitizeHist(item.hist),
+        criado: Number(item.criado) || Date.now(),
       }));
   } catch {
     return [];
@@ -224,15 +239,15 @@ export async function saveLocalCamisa({
 }: SaveLocalCamisaParams): Promise<{ saved: Camisa; items: Camisa[] }> {
   const camisaId = existing ? existing.id : uid();
   if (!isValidId(camisaId)) {
-    throw new Error('Identificador inválido para a camisa.');
+    throw new Error('Identificador inválido para o item.');
   }
 
-  const nome = clampString(form.nome, SCHEMA_LIMITS.NOME_MAX);
-  const pais = clampString(form.pais, SCHEMA_LIMITS.PAIS_MAX);
-  const temporada = clampString(form.temporada, SCHEMA_LIMITS.TEMPORADA_MAX);
-  const marca = clampString(form.marca, SCHEMA_LIMITS.MARCA_MAX);
-  if (!nome || !pais || !temporada || !marca) {
-    throw new Error('Preencha todos os campos obrigatórios marcados com *.');
+  const col = normalizeItemKind(form.col);
+  const fields = getFieldsForKind(col);
+  for (const f of fields) {
+    if (f.required && !String(form[f.key] ?? '').trim()) {
+      throw new Error('Preencha todos os campos obrigatórios marcados com *.');
+    }
   }
 
   const shouldReplace = Boolean(existing && replacePhotos && files.length > 0);
@@ -266,6 +281,10 @@ export async function saveLocalCamisa({
       newThumb = '';
     }
 
+    const activeKeys = new Set(fields.map((f) => f.key));
+    const keepStr = (key: keyof CamisaFormData, maxLen: number) =>
+      activeKeys.has(key) ? clampString(form[key], maxLen) : '';
+
     const pago = clampMoney(form.pago);
     const valor = clampMoney(form.valor);
     const today = new Date().toISOString().slice(0, 10);
@@ -277,23 +296,24 @@ export async function saveLocalCamisa({
     const saved: Camisa = {
       id: camisaId,
       ownerId: LOCAL_USER_ID,
-      nome,
-      categoria: pickEnum(form.categoria, CATEGORIAS, 'Clube') as Categoria,
-      pais,
-      temporada,
-      uniforme: pickEnum(form.uniforme, UNIFORMES, 'Titular') as Uniforme,
-      marca,
-      jogador: clampString(form.jogador, SCHEMA_LIMITS.JOGADOR_MAX),
-      numero: clampString(form.numero, SCHEMA_LIMITS.NUMERO_MAX),
-      tamanho: pickEnum(form.tamanho, TAMANHOS, 'M') as Tamanho,
-      estado: pickEnum(form.estado, ESTADOS, 'Excelente') as EstadoConservacao,
-      tipo: pickEnum(form.tipo, TIPOS, 'Torcedor') as TipoCamisa,
-      ano: clampString(form.ano, SCHEMA_LIMITS.ANO_MAX),
-      data: clampString(form.data, SCHEMA_LIMITS.DATA_MAX),
+      col,
+      nome: keepStr('nome', SCHEMA_LIMITS.NOME_MAX),
+      categoria: keepStr('categoria', 40),
+      pais: keepStr('pais', SCHEMA_LIMITS.PAIS_MAX),
+      temporada: keepStr('temporada', SCHEMA_LIMITS.TEMPORADA_MAX),
+      uniforme: keepStr('uniforme', SCHEMA_LIMITS.UNIFORME_MAX),
+      marca: keepStr('marca', SCHEMA_LIMITS.MARCA_MAX),
+      jogador: keepStr('jogador', SCHEMA_LIMITS.JOGADOR_MAX),
+      numero: keepStr('numero', SCHEMA_LIMITS.NUMERO_MAX),
+      tamanho: keepStr('tamanho', SCHEMA_LIMITS.TAMANHO_MAX),
+      estado: keepStr('estado', 60),
+      tipo: keepStr('tipo', SCHEMA_LIMITS.TIPO_MAX),
+      ano: keepStr('ano', SCHEMA_LIMITS.ANO_MAX),
+      data: keepStr('data', SCHEMA_LIMITS.DATA_MAX),
       pago,
       valor,
-      historia: clampString(form.historia, SCHEMA_LIMITS.HISTORIA_MAX),
-      obs: clampString(form.obs, SCHEMA_LIMITS.OBS_MAX),
+      historia: keepStr('historia', SCHEMA_LIMITS.HISTORIA_MAX),
+      obs: keepStr('obs', SCHEMA_LIMITS.OBS_MAX),
       fav: Boolean(existing?.fav),
       rara: Boolean(existing?.rara),
       thumb: newThumb,
@@ -406,9 +426,6 @@ export async function restoreLocalBackup(
     if (!raw || typeof raw !== 'object') continue;
     const camisaId = raw.id && isValidId(raw.id) ? raw.id : uid();
     const nome = clampString(raw.nome, SCHEMA_LIMITS.NOME_MAX);
-    const pais = clampString(raw.pais, SCHEMA_LIMITS.PAIS_MAX) || '—';
-    const temporada = clampString(raw.temporada, SCHEMA_LIMITS.TEMPORADA_MAX) || '—';
-    const marca = clampString(raw.marca, SCHEMA_LIMITS.MARCA_MAX) || '—';
     if (!nome) continue;
 
     const rawFotoIds = Array.isArray(raw.fotoIds)
@@ -425,20 +442,22 @@ export async function restoreLocalBackup(
       thumb = await compressDataUrlIfNeeded(raw.thumb, 420, 48000);
     }
 
+    const col = normalizeItemKind(raw.col);
     const camisa: Camisa = {
       id: camisaId,
       ownerId: LOCAL_USER_ID,
+      col,
       nome,
-      categoria: pickEnum(raw.categoria, CATEGORIAS, 'Clube'),
-      pais,
-      temporada,
-      uniforme: pickEnum(raw.uniforme, UNIFORMES, 'Titular'),
-      marca,
+      categoria: col === 'Camisa' ? clampString(raw.categoria, 40) : '',
+      pais: clampString(raw.pais, SCHEMA_LIMITS.PAIS_MAX),
+      temporada: clampString(raw.temporada, SCHEMA_LIMITS.TEMPORADA_MAX),
+      uniforme: clampString(raw.uniforme, SCHEMA_LIMITS.UNIFORME_MAX),
+      marca: clampString(raw.marca, SCHEMA_LIMITS.MARCA_MAX),
       jogador: clampString(raw.jogador, SCHEMA_LIMITS.JOGADOR_MAX),
       numero: clampString(raw.numero, SCHEMA_LIMITS.NUMERO_MAX),
-      tamanho: pickEnum(raw.tamanho, TAMANHOS, 'M'),
-      estado: pickEnum(raw.estado, ESTADOS, 'Excelente'),
-      tipo: pickEnum(raw.tipo, TIPOS, 'Torcedor'),
+      tamanho: clampString(raw.tamanho, SCHEMA_LIMITS.TAMANHO_MAX),
+      estado: clampString(raw.estado, 60),
+      tipo: clampString(raw.tipo, SCHEMA_LIMITS.TIPO_MAX),
       ano: clampString(raw.ano, SCHEMA_LIMITS.ANO_MAX),
       data: clampString(raw.data, SCHEMA_LIMITS.DATA_MAX),
       pago: clampMoney(raw.pago),
@@ -455,7 +474,7 @@ export async function restoreLocalBackup(
 
     mapById.set(camisaId, camisa);
     importedCamisas += 1;
-    if (onProgress) onProgress(`Restaurando camisas (${importedCamisas}/${totalCamisas})…`);
+    if (onProgress) onProgress(`Restaurando itens (${importedCamisas}/${totalCamisas})…`);
   }
 
   const camisas = Array.from(mapById.values());

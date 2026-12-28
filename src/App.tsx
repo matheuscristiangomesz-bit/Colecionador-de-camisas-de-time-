@@ -100,7 +100,7 @@ function CamisaCollectionApp() {
         replacePhotos,
       });
       setItems(nextItems);
-      showToast('Camisa salva.', 'success');
+      showToast('Item salvo.', 'success');
       navigate(`camisa-${saved.id}`);
     } catch (err) {
       const msg = getLocalErrorMessage(err);
@@ -116,11 +116,11 @@ function CamisaCollectionApp() {
       showToast(
         flag === 'fav'
           ? !camisa.fav
-            ? 'Adicionada às favoritas.'
-            : 'Removida das favoritas.'
+            ? 'Adicionado aos favoritos.'
+            : 'Removido dos favoritos.'
           : !camisa.rara
-            ? 'Marcada como rara.'
-            : 'Desmarcada como rara.',
+            ? 'Marcado como raro.'
+            : 'Desmarcado como raro.',
         'success',
       );
     } catch (err) {
@@ -132,7 +132,7 @@ function CamisaCollectionApp() {
     try {
       const next = await deleteLocalCamisaWithFotos(camisa);
       setItems(next);
-      showToast('Camisa excluída.', 'success');
+      showToast('Item excluído.', 'success');
       navigate('colecao');
     } catch (err) {
       showToast(getLocalErrorMessage(err), 'error');
@@ -189,7 +189,7 @@ function CamisaCollectionApp() {
         setProfile(restoredProfile);
       }
       showToast(
-        `Backup restaurado: ${importedCamisas} camisas e ${importedFotos} fotos.`,
+        `Backup restaurado: ${importedCamisas} itens e ${importedFotos} fotos.`,
         'success',
       );
     } catch (err) {
@@ -239,7 +239,7 @@ function CamisaCollectionApp() {
             />
           ) : (
             <div className="bg-[#101b31] border border-[#233252] rounded-xl p-8 text-center space-y-3">
-              <p className="text-[#eef1f8] font-semibold">Camisa não encontrada.</p>
+              <p className="text-[#eef1f8] font-semibold">Item não encontrado.</p>
               <button
                 type="button"
                 onClick={() => navigate('colecao')}
@@ -261,7 +261,7 @@ function CamisaCollectionApp() {
             />
           ) : (
             <div className="bg-[#101b31] border border-[#233252] rounded-xl p-8 text-center space-y-3">
-              <p className="text-[#eef1f8] font-semibold">Camisa não encontrada.</p>
+              <p className="text-[#eef1f8] font-semibold">Item não encontrado.</p>
               <button
                 type="button"
                 onClick={() => navigate('colecao')}
@@ -298,8 +298,8 @@ function CamisaCollectionApp() {
 
       <footer className="border-t border-[#233252]/70 py-5 px-5 md:px-8">
         <div className="max-w-[1180px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#93a0bd]">
-          <span>Camisa Collection</span>
-          <span>Catálogo pessoal de camisas de futebol</span>
+          <span>Meu Acervo</span>
+          <span>Camisas de futebol · Cards esportivos · Miniaturas de carros</span>
         </div>
       </footer>
 

@@ -2,7 +2,12 @@ import { ArrowLeft, Diamond, Pencil, Star, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getLocalFotoById } from '../lib/localCollectionService';
 import { brl, formatDateBR, safeImageSrc } from '../lib/format';
-import type { Camisa } from '../types/collection';
+import {
+  type Camisa,
+  getFieldsForKind,
+  ITEM_KIND_LABELS,
+  normalizeItemKind,
+} from '../types/collection';
 import { JerseyPlaceholder } from './JerseyCard';
 
 interface JerseyDetailViewProps {
@@ -25,6 +30,8 @@ export function JerseyDetailView({
   const [loadingPhotos, setLoadingPhotos] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const kind = normalizeItemKind(camisa.col);
 
   useEffect(() => {
     let active = true;
@@ -74,22 +81,21 @@ export function JerseyDetailView({
     }
   };
 
-  const specs: Array<{ label: string; value: string }> = [
-    { label: 'Categoria', value: camisa.categoria || '—' },
-    { label: 'País', value: camisa.pais || '—' },
-    { label: 'Temporada', value: camisa.temporada || '—' },
-    { label: 'Uniforme', value: camisa.uniforme || '—' },
-    { label: 'Fabricante', value: camisa.marca || '—' },
-    { label: 'Jogador', value: camisa.jogador || '—' },
-    { label: 'Número', value: camisa.numero || '—' },
-    { label: 'Tamanho', value: camisa.tamanho || '—' },
-    { label: 'Conservação', value: camisa.estado || '—' },
-    { label: 'Tipo de camisa', value: camisa.tipo || '—' },
-    { label: 'Ano de aquisição', value: camisa.ano || '—' },
-    { label: 'Data de aquisição', value: formatDateBR(camisa.data) },
-    { label: 'Valor pago', value: brl(camisa.pago) },
-    { label: 'Valor estimado', value: brl(camisa.valor) },
-  ];
+  const fields = getFieldsForKind(kind);
+  const specs = fields
+    .filter((f) => f.key !== 'nome' && f.control !== 'textarea')
+    .map((f) => {
+      const raw = camisa[f.key];
+      let value = '—';
+      if (f.key === 'pago' || f.key === 'valor') {
+        value = brl(Number(raw) || 0);
+      } else if (f.key === 'data') {
+        value = formatDateBR(String(raw ?? ''));
+      } else {
+        value = String(raw ?? '').trim() || '—';
+      }
+      return { label: f.label, value };
+    });
 
   const diff = (Number(camisa.valor) || 0) - (Number(camisa.pago) || 0);
 
@@ -106,9 +112,15 @@ export function JerseyDetailView({
         </button>
 
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#eef1f8]">
-            {camisa.nome} <span className="text-[#d9b45b] tabular-nums">{camisa.temporada}</span>
-          </h1>
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-[#d9b45b]">{ITEM_KIND_LABELS[kind]}</p>
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#eef1f8]">
+              {camisa.nome}{' '}
+              {camisa.temporada && (
+                <span className="text-[#d9b45b] tabular-nums">{camisa.temporada}</span>
+              )}
+            </h1>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -124,7 +136,7 @@ export function JerseyDetailView({
                 className={`w-4 h-4 ${camisa.fav ? 'fill-[#d9b45b]' : ''}`}
                 aria-hidden="true"
               />
-              <span>{camisa.fav ? 'Favorita' : 'Favoritar'}</span>
+              <span>{camisa.fav ? 'Favorito' : 'Favoritar'}</span>
             </button>
 
             <button
@@ -141,7 +153,7 @@ export function JerseyDetailView({
                 className={`w-4 h-4 ${camisa.rara ? 'fill-[#d9b45b]' : ''}`}
                 aria-hidden="true"
               />
-              <span>{camisa.rara ? 'Rara' : 'Marcar como rara'}</span>
+              <span>{camisa.rara ? 'Raro' : 'Marcar como raro'}</span>
             </button>
 
             <button
@@ -179,12 +191,12 @@ export function JerseyDetailView({
             {activePhoto ? (
               <img
                 src={activePhoto}
-                alt={`Foto da camisa ${camisa.nome} ${camisa.temporada}`}
+                alt={`Foto de ${camisa.nome} ${camisa.temporada}`}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain bg-[#050a15]"
               />
             ) : (
-              <JerseyPlaceholder numero={camisa.numero} className="w-full h-full" />
+              <JerseyPlaceholder kind={kind} numero={camisa.numero} className="w-full h-full" />
             )}
           </div>
 

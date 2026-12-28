@@ -1,23 +1,34 @@
+export const ITEM_KINDS = ['Camisa', 'Card', 'Miniatura'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
+  Camisa: 'Camisas de futebol',
+  Card: 'Cards esportivos',
+  Miniatura: 'Miniaturas de carros',
+};
+
+export const ITEM_KIND_SHORT: Record<ItemKind, string> = {
+  Camisa: 'Camisa',
+  Card: 'Card',
+  Miniatura: 'Miniatura',
+};
+
 export const CATEGORIAS = ['Clube', 'Seleção'] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
 
 export const UNIFORMES = ['Titular', 'Reserva', 'Terceiro'] as const;
-export type Uniforme = (typeof UNIFORMES)[number];
-
 export const TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'Infantil'] as const;
-export type Tamanho = (typeof TAMANHOS)[number];
-
+export const ESCALAS = ['1:64', '1:43', '1:32', '1:24', '1:18', 'Outra'] as const;
+export const EMBALAGENS = ['Lacrada', 'Na caixa', 'Solta'] as const;
 export const ESTADOS = [
+  'Lacrado ou com etiqueta',
   'Nova com etiqueta',
   'Excelente',
   'Muito boa',
   'Boa',
   'Regular',
 ] as const;
-export type EstadoConservacao = (typeof ESTADOS)[number];
-
-export const TIPOS = ['Torcedor', 'Jogador', 'Retrô'] as const;
-export type TipoCamisa = (typeof TIPOS)[number];
+export const TIPOS_CAMISA = ['Torcedor', 'Jogador', 'Retrô'] as const;
 
 /**
  * Verbatim validation constants synchronized with firebase-blueprint.json & firestore.rules.
@@ -31,9 +42,12 @@ export const SCHEMA_LIMITS = {
   NOME_MAX: 80,
   PAIS_MAX: 80,
   TEMPORADA_MAX: 80,
+  UNIFORME_MAX: 80,
   MARCA_MAX: 80,
   JOGADOR_MAX: 80,
-  NUMERO_MAX: 20,
+  NUMERO_MAX: 40,
+  TAMANHO_MAX: 40,
+  TIPO_MAX: 80,
   ANO_MAX: 20,
   DATA_MAX: 20,
   HISTORIA_MAX: 3000,
@@ -60,17 +74,18 @@ export interface CollectorProfile {
 export interface Camisa {
   id: string;
   ownerId: string;
+  col: ItemKind;
   nome: string;
-  categoria: Categoria;
+  categoria: string;
   pais: string;
   temporada: string;
-  uniforme: Uniforme;
+  uniforme: string;
   marca: string;
   jogador: string;
   numero: string;
-  tamanho: Tamanho;
-  estado: EstadoConservacao;
-  tipo: TipoCamisa;
+  tamanho: string;
+  estado: string;
+  tipo: string;
   ano: string;
   data: string;
   pago: number;
@@ -112,6 +127,7 @@ export interface BackupPayload {
 
 export interface CollectionFilters {
   q: string;
+  col: '' | ItemKind;
   clube: string;
   selecao: string;
   pais: string;
@@ -124,6 +140,7 @@ export interface CollectionFilters {
 
 export const EMPTY_FILTERS: CollectionFilters = {
   q: '',
+  col: '',
   clube: '',
   selecao: '',
   pais: '',
@@ -143,18 +160,93 @@ export type AppRoute =
   | { view: 'estatisticas' }
   | { view: 'perfil' };
 
+export type FieldControl = 'text' | 'number' | 'date' | 'textarea' | readonly string[];
+
+export interface DynamicFieldDef {
+  key: keyof CamisaFormData;
+  label: string;
+  required?: boolean;
+  control: FieldControl;
+  placeholder?: string;
+  maxLength?: number;
+}
+
+const BASE_FIELDS: DynamicFieldDef[] = [
+  { key: 'nome', label: 'Clube ou seleção', required: true, control: 'text', placeholder: 'Ex.: Brasil, Flamengo, Milan', maxLength: SCHEMA_LIMITS.NOME_MAX },
+  { key: 'categoria', label: 'Categoria', control: CATEGORIAS },
+  { key: 'pais', label: 'País', required: true, control: 'text', placeholder: 'Ex.: Brasil, Itália', maxLength: SCHEMA_LIMITS.PAIS_MAX },
+  { key: 'temporada', label: 'Temporada', required: true, control: 'text', placeholder: 'Ex.: 2024/25 ou 1998', maxLength: SCHEMA_LIMITS.TEMPORADA_MAX },
+  { key: 'uniforme', label: 'Uniforme', control: UNIFORMES },
+  { key: 'marca', label: 'Fabricante', required: true, control: 'text', placeholder: 'Ex.: Adidas, Nike, Umbro', maxLength: SCHEMA_LIMITS.MARCA_MAX },
+  { key: 'jogador', label: 'Jogador', control: 'text', placeholder: 'Opcional', maxLength: SCHEMA_LIMITS.JOGADOR_MAX },
+  { key: 'numero', label: 'Número', control: 'number', placeholder: 'Ex.: 10', maxLength: SCHEMA_LIMITS.NUMERO_MAX },
+  { key: 'tamanho', label: 'Tamanho', control: TAMANHOS },
+  { key: 'estado', label: 'Conservação', control: ESTADOS },
+  { key: 'tipo', label: 'Tipo de camisa', control: TIPOS_CAMISA },
+  { key: 'ano', label: 'Ano de aquisição', control: 'number', placeholder: 'Ex.: 2024', maxLength: SCHEMA_LIMITS.ANO_MAX },
+  { key: 'data', label: 'Data de aquisição', control: 'date', maxLength: SCHEMA_LIMITS.DATA_MAX },
+  { key: 'pago', label: 'Valor pago (R$)', control: 'number', placeholder: '0,00' },
+  { key: 'valor', label: 'Valor estimado (R$)', control: 'number', placeholder: '0,00' },
+  { key: 'historia', label: 'História ou descrição', control: 'textarea', placeholder: 'Contexto, título, origem da peça…', maxLength: SCHEMA_LIMITS.HISTORIA_MAX },
+  { key: 'obs', label: 'Observações particulares', control: 'textarea', placeholder: 'Etiqueta, assinatura, local da compra, detalhes…', maxLength: SCHEMA_LIMITS.OBS_MAX },
+];
+
+const OVERRIDES: Record<ItemKind, Partial<Record<keyof CamisaFormData, Partial<DynamicFieldDef> | false>>> = {
+  Camisa: {},
+  Card: {
+    nome: { label: 'Jogador ou atleta', required: true, placeholder: 'Ex.: Pelé, Messi, Ayrton Senna' },
+    categoria: false,
+    pais: { label: 'País', required: false, placeholder: 'Ex.: Brasil, EUA' },
+    temporada: { label: 'Ano ou temporada', required: true, placeholder: 'Ex.: 2023/24 ou 1998' },
+    uniforme: { label: 'Coleção ou série', control: 'text', placeholder: 'Ex.: Panini Prizm, Topps Chrome', maxLength: SCHEMA_LIMITS.UNIFORME_MAX },
+    marca: { label: 'Fabricante', required: true, placeholder: 'Ex.: Panini, Topps, Upper Deck' },
+    jogador: { label: 'Time', placeholder: 'Ex.: Barcelona, Seleção Brasileira' },
+    numero: { label: 'Número do card', control: 'text', placeholder: 'Ex.: 10 ou #45/199' },
+    tamanho: { label: 'Graduação (PSA, BGS)', control: 'text', placeholder: 'Ex.: PSA 10, BGS 9.5', maxLength: SCHEMA_LIMITS.TAMANHO_MAX },
+    tipo: { label: 'Variante ou autógrafo', control: 'text', placeholder: 'Ex.: Refractor, Autógrafo, Base', maxLength: SCHEMA_LIMITS.TIPO_MAX },
+  },
+  Miniatura: {
+    nome: { label: 'Modelo do carro', required: true, placeholder: 'Ex.: Ferrari F40, Porsche 911 GT3' },
+    categoria: false,
+    pais: { label: 'País', required: false, placeholder: 'Ex.: Itália, Japão, Alemanha' },
+    temporada: { label: 'Ano do modelo', required: false, placeholder: 'Ex.: 1987, 2024' },
+    uniforme: { label: 'Série', control: 'text', placeholder: 'Ex.: Mainline, Car Culture, Boulevard', maxLength: SCHEMA_LIMITS.UNIFORME_MAX },
+    marca: { label: 'Fabricante', required: true, placeholder: 'Ex.: Hot Wheels, Mini GT, Tomica' },
+    jogador: { label: 'Marca do carro', placeholder: 'Ex.: Ferrari, Porsche, Nissan' },
+    numero: { label: 'Número na série', control: 'text', placeholder: 'Ex.: 3/5 ou 124/250' },
+    tamanho: { label: 'Escala', control: ESCALAS },
+    tipo: { label: 'Embalagem', control: EMBALAGENS },
+  },
+};
+
+export function getFieldsForKind(kind: ItemKind): DynamicFieldDef[] {
+  const ov = OVERRIDES[kind] ?? {};
+  const result: DynamicFieldDef[] = [];
+  for (const field of BASE_FIELDS) {
+    const patch = ov[field.key];
+    if (patch === false) continue;
+    result.push(patch ? { ...field, ...patch } : field);
+  }
+  return result;
+}
+
+export function normalizeItemKind(value: unknown): ItemKind {
+  if (value === 'Card' || value === 'Miniatura' || value === 'Camisa') return value;
+  return 'Camisa';
+}
+
 export const EXPORT_COLUMNS: Array<{ key: keyof Camisa; label: string }> = [
-  { key: 'nome', label: 'Clube ou seleção' },
+  { key: 'nome', label: 'Nome' },
   { key: 'categoria', label: 'Categoria' },
   { key: 'pais', label: 'País' },
-  { key: 'temporada', label: 'Temporada' },
-  { key: 'uniforme', label: 'Uniforme' },
+  { key: 'temporada', label: 'Ano ou temporada' },
+  { key: 'uniforme', label: 'Uniforme ou série' },
   { key: 'marca', label: 'Fabricante' },
-  { key: 'jogador', label: 'Jogador' },
+  { key: 'jogador', label: 'Jogador / Time / Marca do carro' },
   { key: 'numero', label: 'Número' },
-  { key: 'tamanho', label: 'Tamanho' },
+  { key: 'tamanho', label: 'Tamanho / Graduação / Escala' },
   { key: 'estado', label: 'Conservação' },
-  { key: 'tipo', label: 'Tipo de camisa' },
+  { key: 'tipo', label: 'Tipo / Variante / Embalagem' },
   { key: 'ano', label: 'Ano de aquisição' },
   { key: 'data', label: 'Data de aquisição' },
   { key: 'pago', label: 'Valor pago (R$)' },

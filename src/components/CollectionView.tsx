@@ -1,7 +1,14 @@
 import { LayoutGrid, List, Plus, Search, X } from 'lucide-react';
 import { useMemo } from 'react';
-import type { Camisa, CollectionFilters } from '../types/collection';
-import { EMPTY_FILTERS } from '../types/collection';
+import {
+  type Camisa,
+  type CollectionFilters,
+  EMPTY_FILTERS,
+  ITEM_KIND_LABELS,
+  ITEM_KINDS,
+  type ItemKind,
+  normalizeItemKind,
+} from '../types/collection';
 import { JerseyCard } from './JerseyCard';
 
 interface CollectionViewProps {
@@ -14,17 +21,23 @@ interface CollectionViewProps {
   onNavigate: (hash: string) => void;
 }
 
-const FILTER_KEYS: Array<{ key: keyof Omit<CollectionFilters, 'q' | 'marcada'>; label: string }> = [
+const FILTER_KEYS: Array<{
+  key: keyof Omit<CollectionFilters, 'q' | 'marcada' | 'col'>;
+  label: string;
+}> = [
   { key: 'clube', label: 'Clube' },
   { key: 'selecao', label: 'Seleção' },
   { key: 'pais', label: 'País' },
-  { key: 'temporada', label: 'Temporada' },
+  { key: 'temporada', label: 'Ano ou temporada' },
   { key: 'marca', label: 'Marca' },
-  { key: 'uniforme', label: 'Uniforme' },
+  { key: 'uniforme', label: 'Uniforme ou série' },
   { key: 'estado', label: 'Conservação' },
 ];
 
-function getFilterValue(item: Camisa, key: keyof Omit<CollectionFilters, 'q' | 'marcada'>): string {
+function getFilterValue(
+  item: Camisa,
+  key: keyof Omit<CollectionFilters, 'q' | 'marcada' | 'col'>,
+): string {
   if (key === 'clube') return item.categoria === 'Clube' ? item.nome : '';
   if (key === 'selecao') return item.categoria === 'Seleção' ? item.nome : '';
   return String(item[key] ?? '');
@@ -54,8 +67,9 @@ export function CollectionView({
     return [...items]
       .sort((a, b) => (b.criado || 0) - (a.criado || 0))
       .filter((x) => {
+        if (filters.col && normalizeItemKind(x.col) !== filters.col) return false;
         if (q) {
-          const hay = `${x.nome} ${x.jogador} ${x.temporada} ${x.marca} ${x.pais}`.toLowerCase();
+          const hay = `${x.nome} ${x.jogador} ${x.temporada} ${x.marca} ${x.pais} ${x.uniforme}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         for (const { key } of FILTER_KEYS) {
@@ -69,6 +83,7 @@ export function CollectionView({
 
   const hasActiveFilters =
     Boolean(filters.q) ||
+    Boolean(filters.col) ||
     Boolean(filters.marcada) ||
     FILTER_KEYS.some(({ key }) => Boolean(filters[key]));
 
@@ -79,8 +94,8 @@ export function CollectionView({
           <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Minha coleção</h1>
           <p className="text-sm text-[#93a0bd] tabular-nums">
             {loading
-              ? 'Carregando camisas…'
-              : `${filtered.length} de ${items.length} ${items.length === 1 ? 'camisa exibida' : 'camisas exibidas'}`}
+              ? 'Carregando itens…'
+              : `${filtered.length} de ${items.length} ${items.length === 1 ? 'item exibido' : 'itens exibidos'}`}
           </p>
         </div>
 
@@ -142,11 +157,27 @@ export function CollectionView({
             type="search"
             value={filters.q}
             onChange={(e) => onFiltersChange({ ...filters, q: e.target.value })}
-            placeholder="Buscar time, jogador ou temporada"
+            placeholder="Buscar nome, jogador, modelo ou ano"
             aria-label="Buscar"
             className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] placeholder:text-[#93a0bd]/70 focus:border-[#d9b45b] focus:outline-none"
           />
         </div>
+
+        <select
+          aria-label="Tipo de item"
+          value={filters.col}
+          onChange={(e) =>
+            onFiltersChange({ ...filters, col: e.target.value as '' | ItemKind })
+          }
+          className="w-full px-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] focus:border-[#d9b45b] focus:outline-none"
+        >
+          <option value="">Tipo de item: todos</option>
+          {ITEM_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {ITEM_KIND_LABELS[kind]}
+            </option>
+          ))}
+        </select>
 
         <select
           aria-label="Marcação"
@@ -198,12 +229,12 @@ export function CollectionView({
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d9b45b] text-[#08101f] font-semibold text-sm rounded-md hover:bg-[#e6c675] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Cadastrar primeira camisa</span>
+            <span>Cadastrar primeiro item</span>
           </button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-[#101b31] border border-[#233252] rounded-xl p-8 text-center space-y-3">
-          <p className="text-[#b8c2d9]">Nenhuma camisa encontrada com esses filtros.</p>
+          <p className="text-[#b8c2d9]">Nenhum item encontrado com esses filtros.</p>
           <button
             type="button"
             onClick={() => onFiltersChange(EMPTY_FILTERS)}

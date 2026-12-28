@@ -42,7 +42,7 @@ export function Header({ route, onNavigate }: HeaderProps) {
           className="font-display text-2xl font-bold tracking-[0.04em] text-[#d9b45b] whitespace-nowrap shrink-0"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          CAMISA COLLECTION
+          MEU ACERVO
         </a>
 
         {/* Zone 2: Clean single-line text navigation links */}

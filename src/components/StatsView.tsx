@@ -8,16 +8,19 @@ import {
   YAxis,
 } from 'recharts';
 import { brl, formatMonthBR } from '../lib/format';
-import type { Camisa } from '../types/collection';
+import { type Camisa, ITEM_KIND_LABELS, normalizeItemKind } from '../types/collection';
 
 interface StatsViewProps {
   items: Camisa[];
 }
 
-function groupCount(items: Camisa[], key: 'nome' | 'temporada' | 'pais' | 'marca') {
+function groupCount(items: Camisa[], key: 'col' | 'nome' | 'temporada' | 'pais' | 'marca') {
   const counts: Record<string, number> = {};
   for (const item of items) {
-    const label = item[key]?.trim() || '—';
+    const label =
+      key === 'col'
+        ? ITEM_KIND_LABELS[normalizeItemKind(item.col)]
+        : String(item[key] ?? '').trim() || '—';
     counts[label] = (counts[label] ?? 0) + 1;
   }
   return Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -76,9 +79,10 @@ export function StatsView({ items }: StatsViewProps) {
   const diff = totalValor - totalPago;
   const evolucao = computeEvolution(items);
 
-  const breakdowns: Array<{ key: 'nome' | 'temporada' | 'pais' | 'marca'; title: string }> = [
-    { key: 'nome', title: 'Por clube ou seleção' },
-    { key: 'temporada', title: 'Por temporada' },
+  const breakdowns: Array<{ key: 'col' | 'nome' | 'temporada' | 'pais' | 'marca'; title: string }> = [
+    { key: 'col', title: 'Por tipo de item' },
+    { key: 'nome', title: 'Por nome' },
+    { key: 'temporada', title: 'Por ano ou temporada' },
     { key: 'pais', title: 'Por país' },
     { key: 'marca', title: 'Por fabricante' },
   ];
@@ -88,7 +92,7 @@ export function StatsView({ items }: StatsViewProps) {
       <div className="space-y-1">
         <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Estatísticas</h1>
         <p className="text-sm text-[#93a0bd]">
-          Visão financeira e distribuição do seu acervo cadastrado.
+          Visão financeira e distribuição de todo o seu acervo cadastrado.
         </p>
       </div>
 
@@ -194,7 +198,9 @@ export function StatsView({ items }: StatsViewProps) {
         {breakdowns.map((b) => (
           <section
             key={b.key}
-            className="bg-[#101b31] border border-[#233252] rounded-xl p-6 space-y-4"
+            className={`bg-[#101b31] border border-[#233252] rounded-xl p-6 space-y-4 ${
+              b.key === 'col' ? 'md:col-span-2' : ''
+            }`}
           >
             <h2 className="text-2xl font-bold text-[#eef1f8]">{b.title}</h2>
             <HorizontalBars rows={groupCount(items, b.key)} />

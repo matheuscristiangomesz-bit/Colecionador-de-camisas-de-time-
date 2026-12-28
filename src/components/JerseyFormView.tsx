@@ -3,12 +3,12 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   type Camisa,
   type CamisaFormData,
-  CATEGORIAS,
-  ESTADOS,
+  getFieldsForKind,
+  ITEM_KIND_LABELS,
+  ITEM_KINDS,
+  type ItemKind,
+  normalizeItemKind,
   SCHEMA_LIMITS,
-  TAMANHOS,
-  TIPOS,
-  UNIFORMES,
 } from '../types/collection';
 
 interface JerseyFormViewProps {
@@ -18,53 +18,70 @@ interface JerseyFormViewProps {
   onCancel: () => void;
 }
 
-const DEFAULT_FORM: CamisaFormData = {
-  nome: '',
-  categoria: 'Clube',
-  pais: '',
-  temporada: '',
-  uniforme: 'Titular',
-  marca: '',
-  jogador: '',
-  numero: '',
-  tamanho: 'M',
-  estado: 'Nova com etiqueta',
-  tipo: 'Torcedor',
-  ano: '',
-  data: '',
-  pago: 0,
-  valor: 0,
-  historia: '',
-  obs: '',
-};
+function defaultFormForKind(kind: ItemKind, base?: Partial<CamisaFormData>): CamisaFormData {
+  const fields = getFieldsForKind(kind);
+  const next: CamisaFormData = {
+    col: kind,
+    nome: base?.nome ?? '',
+    categoria: base?.categoria ?? 'Clube',
+    pais: base?.pais ?? '',
+    temporada: base?.temporada ?? '',
+    uniforme: base?.uniforme ?? '',
+    marca: base?.marca ?? '',
+    jogador: base?.jogador ?? '',
+    numero: base?.numero ?? '',
+    tamanho: base?.tamanho ?? '',
+    estado: base?.estado ?? 'Lacrado ou com etiqueta',
+    tipo: base?.tipo ?? '',
+    ano: base?.ano ?? '',
+    data: base?.data ?? '',
+    pago: base?.pago ?? 0,
+    valor: base?.valor ?? 0,
+    historia: base?.historia ?? '',
+    obs: base?.obs ?? '',
+  };
+
+  for (const field of fields) {
+    if (Array.isArray(field.control)) {
+      const current = String(next[field.key] ?? '');
+      if (!field.control.includes(current)) {
+        (next[field.key] as string) = field.control[0];
+      }
+    }
+  }
+  return next;
+}
 
 const INPUT_CLASS =
   'w-full mt-1.5 px-3 py-2.5 text-sm bg-[#0c1528] border border-[#233252] rounded-md text-[#eef1f8] placeholder:text-[#93a0bd]/60 focus:border-[#d9b45b] focus:outline-none';
 
 export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyFormViewProps) {
-  const [form, setForm] = useState<CamisaFormData>(() =>
-    existing
-      ? {
-          nome: existing.nome,
-          categoria: existing.categoria,
-          pais: existing.pais,
-          temporada: existing.temporada,
-          uniforme: existing.uniforme,
-          marca: existing.marca,
-          jogador: existing.jogador,
-          numero: existing.numero,
-          tamanho: existing.tamanho,
-          estado: existing.estado,
-          tipo: existing.tipo,
-          ano: existing.ano,
-          data: existing.data,
-          pago: existing.pago,
-          valor: existing.valor,
-          historia: existing.historia,
-          obs: existing.obs,
-        }
-      : DEFAULT_FORM,
-  );
+  const [form, setForm] = useState<CamisaFormData>(() => {
+    if (existing) {
+      const kind = normalizeItemKind(existing.col);
+      return defaultFormForKind(kind, {
+        nome: existing.nome,
+        categoria: existing.categoria,
+        pais: existing.pais,
+        temporada: existing.temporada,
+        uniforme: existing.uniforme,
+        marca: existing.marca,
+        jogador: existing.jogador,
+        numero: existing.numero,
+        tamanho: existing.tamanho,
+        estado: existing.estado,
+        tipo: existing.tipo,
+        ano: existing.ano,
+        data: existing.data,
+        pago: existing.pago,
+        valor: existing.valor,
+        historia: existing.historia,
+        obs: existing.obs,
+      });
+    }
+    return defaultFormForKind('Camisa');
+  });
+
   const [frenteFile, setFrenteFile] = useState<File | null>(null);
   const [costasFile, setCostasFile] = useState<File | null>(null);
   const [extrasFiles, setExtrasFiles] = useState<File[]>([]);
@@ -72,7 +89,16 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Local preview URLs for newly chosen files
+  const fields = useMemo(() => getFieldsForKind(form.col), [form.col]);
+  const regularFields = useMemo(
+    () => fields.filter((f) => f.control !== 'textarea'),
+    [fields],
+  );
+  const textareaFields = useMemo(
+    () => fields.filter((f) => f.control === 'textarea'),
+    [fields],
+  );
+
   const selectedFiles = useMemo(() => {
     const list: File[] = [];
     if (frenteFile) list.push(frenteFile);
@@ -88,39 +114,48 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, [selectedFiles]);
 
-  // Suggestions from existing collection
   const suggestions = useMemo(() => {
-    const unique = (getter: (c: Camisa) => string) =>
-      Array.from(new Set(allItems.map(getter).filter(Boolean))).sort((a, b) =>
-        a.localeCompare(b, 'pt-BR'),
-      );
-    return {
-      nome: unique((c) => c.nome),
-      pais: unique((c) => c.pais),
-      temporada: unique((c) => c.temporada),
-      marca: unique((c) => c.marca),
-      jogador: unique((c) => c.jogador),
-    };
-  }, [allItems]);
+    const sameKind = allItems.filter((i) => normalizeItemKind(i.col) === form.col);
+    const pool = sameKind.length > 0 ? sameKind : allItems;
+    const map: Record<string, string[]> = {};
+    for (const f of fields) {
+      if (f.control === 'text') {
+        map[f.key] = Array.from(
+          new Set(pool.map((i) => String(i[f.key] ?? '').trim()).filter(Boolean)),
+        ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      }
+    }
+    return map;
+  }, [allItems, form.col, fields]);
+
+  const handleKindChange = (nextKind: ItemKind) => {
+    setForm((prev) =>
+      defaultFormForKind(nextKind, {
+        ...prev,
+        uniforme: '',
+        tamanho: '',
+        tipo: '',
+      }),
+    );
+    setFormError(null);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (
-      !form.nome.trim() ||
-      !form.pais.trim() ||
-      !form.temporada.trim() ||
-      !form.marca.trim()
-    ) {
-      setFormError('Preencha os campos obrigatórios marcados com *.');
-      return;
+
+    for (const f of fields) {
+      if (f.required && !String(form[f.key] ?? '').trim()) {
+        setFormError('Preencha os campos obrigatórios marcados com *.');
+        return;
+      }
     }
 
     setSaving(true);
     try {
       await onSave(form, selectedFiles, replacePhotos);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Não foi possível salvar a camisa.');
+      setFormError(err instanceof Error ? err.message : 'Não foi possível salvar o item.');
       setSaving(false);
     }
   };
@@ -137,7 +172,7 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
           <span>Voltar</span>
         </button>
         <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">
-          {existing ? 'Editar camisa' : 'Cadastrar camisa'}
+          {existing ? 'Editar item' : 'Cadastrar item'}
         </h1>
       </div>
 
@@ -154,278 +189,150 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Clube ou seleção *
-            <input
-              type="text"
-              required
-              maxLength={SCHEMA_LIMITS.NOME_MAX}
-              list="list-nome"
-              value={form.nome}
-              onChange={(e) => setForm({ ...form, nome: e.target.value })}
-              placeholder="Ex.: Brasil, Flamengo, Milan"
-              className={INPUT_CLASS}
-            />
-            <datalist id="list-nome">
-              {suggestions.nome.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-          </label>
+        {/* Item type selector */}
+        <div className="space-y-2">
+          <span className="block text-xs font-medium text-[#93a0bd]">Tipo de item</span>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+            role="radiogroup"
+            aria-label="Tipo de item"
+          >
+            {ITEM_KINDS.map((kind) => {
+              const active = form.col === kind;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleKindChange(kind)}
+                  className={`px-4 py-2.5 text-sm font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#d9b45b] border-[#d9b45b] text-[#08101f]'
+                      : 'bg-[#0c1528] border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8]'
+                  }`}
+                >
+                  {ITEM_KIND_LABELS[kind]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Categoria
-            <select
-              value={form.categoria}
-              onChange={(e) =>
-                setForm({ ...form, categoria: e.target.value as CamisaFormData['categoria'] })
+        {/* Dynamic fields grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 border-t border-[#233252] pt-5">
+          {regularFields.map((field) => {
+            const labelText = field.required ? `${field.label} *` : field.label;
+
+            if (Array.isArray(field.control)) {
+              const options = [...field.control];
+              const currentValue = String(form[field.key] ?? '');
+              if (currentValue && !options.includes(currentValue)) {
+                options.unshift(currentValue);
               }
-              className={INPUT_CLASS}
-            >
-              {CATEGORIAS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
+              return (
+                <label key={field.key} className="text-xs font-medium text-[#93a0bd]">
+                  {labelText}
+                  <select
+                    value={currentValue}
+                    onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
+                    className={INPUT_CLASS}
+                  >
+                    {options.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            }
 
-          <label className="text-xs font-medium text-[#93a0bd]">
-            País *
-            <input
-              type="text"
-              required
-              maxLength={SCHEMA_LIMITS.PAIS_MAX}
-              list="list-pais"
-              value={form.pais}
-              onChange={(e) => setForm({ ...form, pais: e.target.value })}
-              placeholder="Ex.: Brasil, Itália"
-              className={INPUT_CLASS}
-            />
-            <datalist id="list-pais">
-              {suggestions.pais.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-          </label>
+            if (field.key === 'pago' || field.key === 'valor') {
+              return (
+                <label key={field.key} className="text-xs font-medium text-[#93a0bd]">
+                  {labelText}
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={form[field.key] || ''}
+                    onChange={(e) =>
+                      setForm({ ...form, [field.key]: Number(e.target.value) || 0 })
+                    }
+                    placeholder={field.placeholder ?? '0,00'}
+                    className={`${INPUT_CLASS} tabular-nums`}
+                  />
+                </label>
+              );
+            }
 
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Temporada *
-            <input
-              type="text"
-              required
-              maxLength={SCHEMA_LIMITS.TEMPORADA_MAX}
-              list="list-temporada"
-              value={form.temporada}
-              onChange={(e) => setForm({ ...form, temporada: e.target.value })}
-              placeholder="Ex.: 2024/25 ou 1998"
-              className={INPUT_CLASS}
-            />
-            <datalist id="list-temporada">
-              {suggestions.temporada.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-          </label>
+            if (field.control === 'date') {
+              return (
+                <label key={field.key} className="text-xs font-medium text-[#93a0bd]">
+                  {labelText}
+                  <input
+                    type="date"
+                    maxLength={field.maxLength ?? SCHEMA_LIMITS.DATA_MAX}
+                    value={String(form[field.key] ?? '')}
+                    onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
+                    className={INPUT_CLASS}
+                  />
+                </label>
+              );
+            }
 
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Uniforme
-            <select
-              value={form.uniforme}
-              onChange={(e) =>
-                setForm({ ...form, uniforme: e.target.value as CamisaFormData['uniforme'] })
-              }
-              className={INPUT_CLASS}
-            >
-              {UNIFORMES.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
-          </label>
+            const listId = `list-${form.col}-${field.key}`;
+            const opts = suggestions[field.key] ?? [];
+            const isNumeric = field.control === 'number';
 
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Fabricante *
-            <input
-              type="text"
-              required
-              maxLength={SCHEMA_LIMITS.MARCA_MAX}
-              list="list-marca"
-              value={form.marca}
-              onChange={(e) => setForm({ ...form, marca: e.target.value })}
-              placeholder="Ex.: Adidas, Nike, Umbro"
-              className={INPUT_CLASS}
-            />
-            <datalist id="list-marca">
-              {suggestions.marca.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Jogador
-            <input
-              type="text"
-              maxLength={SCHEMA_LIMITS.JOGADOR_MAX}
-              list="list-jogador"
-              value={form.jogador}
-              onChange={(e) => setForm({ ...form, jogador: e.target.value })}
-              placeholder="Opcional"
-              className={INPUT_CLASS}
-            />
-            <datalist id="list-jogador">
-              {suggestions.jogador.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Número
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={SCHEMA_LIMITS.NUMERO_MAX}
-              value={form.numero}
-              onChange={(e) => setForm({ ...form, numero: e.target.value })}
-              placeholder="Ex.: 10"
-              className={`${INPUT_CLASS} tabular-nums`}
-            />
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Tamanho
-            <select
-              value={form.tamanho}
-              onChange={(e) =>
-                setForm({ ...form, tamanho: e.target.value as CamisaFormData['tamanho'] })
-              }
-              className={INPUT_CLASS}
-            >
-              {TAMANHOS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Conservação
-            <select
-              value={form.estado}
-              onChange={(e) =>
-                setForm({ ...form, estado: e.target.value as CamisaFormData['estado'] })
-              }
-              className={INPUT_CLASS}
-            >
-              {ESTADOS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Tipo de camisa
-            <select
-              value={form.tipo}
-              onChange={(e) => setForm({ ...form, tipo: e.target.value as CamisaFormData['tipo'] })}
-              className={INPUT_CLASS}
-            >
-              {TIPOS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Ano de aquisição
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={SCHEMA_LIMITS.ANO_MAX}
-              value={form.ano}
-              onChange={(e) => setForm({ ...form, ano: e.target.value })}
-              placeholder="Ex.: 2024"
-              className={`${INPUT_CLASS} tabular-nums`}
-            />
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Data de aquisição
-            <input
-              type="date"
-              maxLength={SCHEMA_LIMITS.DATA_MAX}
-              value={form.data}
-              onChange={(e) => setForm({ ...form, data: e.target.value })}
-              className={INPUT_CLASS}
-            />
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Valor pago (R$)
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={form.pago || ''}
-              onChange={(e) => setForm({ ...form, pago: Number(e.target.value) || 0 })}
-              placeholder="0,00"
-              className={`${INPUT_CLASS} tabular-nums`}
-            />
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Valor estimado (R$)
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={form.valor || ''}
-              onChange={(e) => setForm({ ...form, valor: Number(e.target.value) || 0 })}
-              placeholder="0,00"
-              className={`${INPUT_CLASS} tabular-nums`}
-            />
-          </label>
+            return (
+              <label key={field.key} className="text-xs font-medium text-[#93a0bd]">
+                {labelText}
+                <input
+                  type={isNumeric ? 'number' : 'text'}
+                  required={field.required}
+                  min={isNumeric ? '0' : undefined}
+                  step={isNumeric ? 'any' : undefined}
+                  maxLength={isNumeric ? undefined : field.maxLength ?? 80}
+                  list={opts.length > 0 && !isNumeric ? listId : undefined}
+                  value={String(form[field.key] ?? '')}
+                  onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
+                  placeholder={field.placeholder}
+                  className={`${INPUT_CLASS} ${isNumeric ? 'tabular-nums' : ''}`}
+                />
+                {opts.length > 0 && !isNumeric && (
+                  <datalist id={listId}>
+                    {opts.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
+              </label>
+            );
+          })}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-medium text-[#93a0bd]">
-            História ou descrição
-            <textarea
-              rows={3}
-              maxLength={SCHEMA_LIMITS.HISTORIA_MAX}
-              value={form.historia}
-              onChange={(e) => setForm({ ...form, historia: e.target.value })}
-              placeholder="Contexto do título, jogo marcante, origem da peça…"
-              className={INPUT_CLASS}
-            />
-          </label>
-
-          <label className="text-xs font-medium text-[#93a0bd]">
-            Observações particulares
-            <textarea
-              rows={3}
-              maxLength={SCHEMA_LIMITS.OBS_MAX}
-              value={form.obs}
-              onChange={(e) => setForm({ ...form, obs: e.target.value })}
-              placeholder="Etiqueta, assinatura, local da compra, detalhes de costura…"
-              className={INPUT_CLASS}
-            />
-          </label>
+          {textareaFields.map((field) => (
+            <label key={field.key} className="text-xs font-medium text-[#93a0bd]">
+              {field.label}
+              <textarea
+                rows={3}
+                maxLength={field.maxLength ?? 3000}
+                value={String(form[field.key] ?? '')}
+                onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
+                placeholder={field.placeholder}
+                className={INPUT_CLASS}
+              />
+            </label>
+          ))}
         </div>
 
         <div className="border-t border-[#233252] pt-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#eef1f8]">
             <Upload className="w-4 h-4 text-[#d9b45b]" aria-hidden="true" />
-            <span>Fotos da camisa (máximo de {SCHEMA_LIMITS.FOTO_IDS_MAX} fotos por peça)</span>
+            <span>Fotos do item (máximo de {SCHEMA_LIMITS.FOTO_IDS_MAX} fotos por peça)</span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -440,7 +347,7 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
             </label>
 
             <label className="text-xs font-medium text-[#93a0bd]">
-              Foto das costas
+              Foto do verso
               <input
                 type="file"
                 accept="image/*"
@@ -498,7 +405,7 @@ export function JerseyFormView({ existing, allItems, onSave, onCancel }: JerseyF
             className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#d9b45b] text-[#08101f] font-semibold text-sm rounded-md hover:bg-[#e6c675] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-            <span>{saving ? 'Salvando…' : 'Salvar camisa'}</span>
+            <span>{saving ? 'Salvando…' : 'Salvar item'}</span>
           </button>
 
           <button
