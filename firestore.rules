@@ -75,13 +75,13 @@ service cloud.firestore {
 
     function isValidCamisa(data, userId) {
       return data.keys().hasAll([
-          'ownerId', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
+          'ownerId', 'col', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
           'marca', 'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano',
           'data', 'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
           'fotoIds', 'hist', 'criado', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
+          'ownerId', 'col', 'nome', 'categoria', 'pais', 'temporada', 'uniforme',
           'marca', 'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano',
           'data', 'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
           'fotoIds', 'hist', 'criado', 'createdAt', 'updatedAt'
@@ -90,17 +90,18 @@ service cloud.firestore {
         && isValidId(data.ownerId)
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
+        && data.col in ['Camisa', 'Card', 'Miniatura']
         && data.nome is string && data.nome.size() >= 1 && data.nome.size() <= 80
-        && data.categoria in ['Clube', 'Seleção']
-        && data.pais is string && data.pais.size() >= 1 && data.pais.size() <= 80
-        && data.temporada is string && data.temporada.size() >= 1 && data.temporada.size() <= 80
-        && data.uniforme in ['Titular', 'Reserva', 'Terceiro']
+        && data.categoria is string && data.categoria.size() <= 40
+        && data.pais is string && data.pais.size() <= 80
+        && data.temporada is string && data.temporada.size() <= 80
+        && data.uniforme is string && data.uniforme.size() <= 80
         && data.marca is string && data.marca.size() >= 1 && data.marca.size() <= 80
         && data.jogador is string && data.jogador.size() <= 80
-        && data.numero is string && data.numero.size() <= 20
-        && data.tamanho in ['PP', 'P', 'M', 'G', 'GG', 'XG', 'Infantil']
-        && data.estado in ['Nova com etiqueta', 'Excelente', 'Muito boa', 'Boa', 'Regular']
-        && data.tipo in ['Torcedor', 'Jogador', 'Retrô']
+        && data.numero is string && data.numero.size() <= 40
+        && data.tamanho is string && data.tamanho.size() <= 40
+        && data.estado is string && data.estado.size() <= 60
+        && data.tipo is string && data.tipo.size() <= 80
         && data.ano is string && data.ano.size() <= 20
         && data.data is string && data.data.size() <= 20
         && data.pago is number && data.pago >= 0 && data.pago <= 100000000
@@ -185,7 +186,7 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['fav', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['rara', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly([
-            'nome', 'categoria', 'pais', 'temporada', 'uniforme', 'marca',
+            'col', 'nome', 'categoria', 'pais', 'temporada', 'uniforme', 'marca',
             'jogador', 'numero', 'tamanho', 'estado', 'tipo', 'ano', 'data',
             'pago', 'valor', 'historia', 'obs', 'fav', 'rara', 'thumb',
             'fotoIds', 'hist', 'updatedAt'

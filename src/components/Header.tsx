@@ -1,6 +1,6 @@
 import { Menu, Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import type { AppRoute } from '../types/collection';
+import type { AppRoute } from '../types/acervo';
 
 interface HeaderProps {
   route: AppRoute;
@@ -18,7 +18,7 @@ export function Header({ route, onNavigate }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isNavActive = (view: AppRoute['view']) => {
-    if (view === 'colecao' && (route.view === 'camisa' || route.view === 'editar')) {
+    if (view === 'colecao' && (route.view === 'item' || route.view === 'editar')) {
       return true;
     }
     return route.view === view;
@@ -31,7 +31,7 @@ export function Header({ route, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 bg-[#08101f]/95 backdrop-blur-sm border-b-2 border-[#d9b45b]">
-      <div className="max-w-[1180px] mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-5 md:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Single-element brand wordmark */}
         <a
           href="#painel"
@@ -76,12 +76,12 @@ export function Header({ route, onNavigate }: HeaderProps) {
           })}
         </nav>
 
-        {/* Zone 3: Single primary action button + mobile toggle */}
+        {/* Zone 3: Primary action + mobile toggle */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => handleLinkClick('nova')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-[#d9b45b] text-[#08101f] rounded-md hover:bg-[#e6c675] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-sm font-semibold bg-[#d9b45b] text-[#08101f] rounded-md hover:bg-[#e6c675] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Cadastrar</span>
@@ -103,7 +103,7 @@ export function Header({ route, onNavigate }: HeaderProps) {
       {menuOpen && (
         <nav
           aria-label="Navegação móvel"
-          className="md:hidden border-t border-[#233252] bg-[#0c1528] px-5 py-3 flex flex-col gap-1"
+          className="md:hidden border-t border-[#233252] bg-[#0c1528] px-4 py-3 flex flex-col gap-1"
         >
           {NAV_LINKS.map((link) => {
             const active = isNavActive(link.view);

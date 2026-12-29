@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { getFriendlyErrorMessage } from '../lib/firebase';
 
 interface Props {
   children: ReactNode;
@@ -19,7 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      message: getFriendlyErrorMessage(error),
+      message: error.message || 'Ocorreu um erro inesperado ao carregar seu acervo.',
     };
   }
 

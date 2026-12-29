@@ -1,23 +1,10 @@
-import { SCHEMA_LIMITS } from '../types/collection';
-
-export function brl(value: number | string | undefined | null): string {
-  const num = Number(value) || 0;
-  return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
+import { LIMITS } from '../types/acervo';
 
 export function formatDateBR(isoDate: string | undefined | null): string {
   if (!isoDate) return '—';
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
   if (!match) return isoDate;
   return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
-export function formatMonthBR(yearMonth: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(yearMonth);
-  if (!match) return yearMonth;
-  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const idx = Number(match[2]) - 1;
-  return `${months[idx] ?? match[2]}/${match[1].slice(2)}`;
 }
 
 export function uid(): string {
@@ -27,29 +14,43 @@ export function uid(): string {
 
 export function isValidId(id: string | undefined | null): id is string {
   if (!id || typeof id !== 'string') return false;
-  return id.length >= 1 && id.length <= SCHEMA_LIMITS.ID_MAX && SCHEMA_LIMITS.ID_PATTERN.test(id);
+  return id.length >= 1 && id.length <= LIMITS.ID_MAX && LIMITS.ID_PATTERN.test(id);
 }
 
 export function safeImageSrc(src: string | undefined | null): string | null {
   if (!src || typeof src !== 'string') return null;
-  return SCHEMA_LIMITS.IMAGE_DATA_URL_PATTERN.test(src) ? src : null;
+  return LIMITS.IMAGE_DATA_URL_PATTERN.test(src) ? src : null;
 }
 
 export function clampString(value: unknown, maxLen: number): string {
   return String(value ?? '').trim().slice(0, maxLen);
 }
 
-export function clampMoney(value: unknown): number {
-  const n = Number(value);
+export function clampNonNegativeInt(value: unknown): number {
+  const n = Math.floor(Number(value));
   if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(SCHEMA_LIMITS.MONEY_MAX, Math.round(n * 100) / 100);
+  return Math.min(1000000, n);
 }
 
 /**
- * Compresses an image file or data URL on an HTML canvas to a JPEG data URL
- * strictly bounded below `maxChars` bytes/characters.
+ * Parses a comma/space/semicolon/newline-separated sticker list into clean tokens.
  */
-export function compressImageFile(file: File, maxDimension: number, maxChars: number): Promise<string> {
+export function parseStickerTokens(raw: string | undefined | null): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Compresses an image file on an HTML canvas to a JPEG data URL bounded below maxChars.
+ */
+export function compressImageFile(
+  file: File,
+  maxDimension: number,
+  maxChars: number,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
@@ -103,14 +104,15 @@ export function compressImageFile(file: File, maxDimension: number, maxChars: nu
   });
 }
 
-export function compressDataUrlIfNeeded(dataUrl: string, maxDimension: number, maxChars: number): Promise<string> {
-  if (
-    SCHEMA_LIMITS.IMAGE_DATA_URL_PATTERN.test(dataUrl) &&
-    dataUrl.length <= maxChars
-  ) {
+export function compressDataUrlIfNeeded(
+  dataUrl: string,
+  maxDimension: number,
+  maxChars: number,
+): Promise<string> {
+  if (LIMITS.IMAGE_DATA_URL_PATTERN.test(dataUrl) && dataUrl.length <= maxChars) {
     return Promise.resolve(dataUrl);
   }
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       try {
@@ -120,7 +122,7 @@ export function compressDataUrlIfNeeded(dataUrl: string, maxDimension: number, m
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('Falha ao comprimir imagem do backup.'));
+          resolve('');
           return;
         }
         let attempts = 0;
@@ -138,8 +140,8 @@ export function compressDataUrlIfNeeded(dataUrl: string, maxDimension: number, m
           attempts += 1;
         } while (out.length > maxChars && attempts < 14);
         resolve(out.length <= maxChars ? out : '');
-      } catch (err) {
-        reject(err);
+      } catch {
+        resolve('');
       }
     };
     img.onerror = () => resolve('');

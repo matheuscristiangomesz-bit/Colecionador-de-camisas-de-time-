@@ -1,46 +1,44 @@
-import { LayoutGrid, List, Plus, Search, X } from 'lucide-react';
+import { LayoutGrid, List, Plus, Search, Star, X } from 'lucide-react';
 import { useMemo } from 'react';
 import {
-  type Camisa,
-  type CollectionFilters,
+  type AcervoFilters,
+  type AcervoItem,
+  CATEGORY_SHORT_LABELS,
   EMPTY_FILTERS,
-  ITEM_KIND_LABELS,
-  ITEM_KINDS,
-  type ItemKind,
-  normalizeItemKind,
-} from '../types/collection';
-import { JerseyCard } from './JerseyCard';
+  getItemBrand,
+  getItemCompetition,
+  getItemCondition,
+  getItemDisplayYear,
+  ITEM_CATEGORIES,
+  type ItemCategory,
+} from '../types/acervo';
+import { ItemCard } from './ItemCard';
 
 interface CollectionViewProps {
-  items: Camisa[];
+  items: AcervoItem[];
   loading: boolean;
-  filters: CollectionFilters;
+  filters: AcervoFilters;
   viewMode: 'grid' | 'list';
-  onFiltersChange: (next: CollectionFilters) => void;
+  onFiltersChange: (next: AcervoFilters) => void;
   onViewModeChange: (next: 'grid' | 'list') => void;
   onNavigate: (hash: string) => void;
 }
 
-const FILTER_KEYS: Array<{
-  key: keyof Omit<CollectionFilters, 'q' | 'marcada' | 'col'>;
-  label: string;
-}> = [
-  { key: 'clube', label: 'Clube' },
-  { key: 'selecao', label: 'Seleção' },
-  { key: 'pais', label: 'País' },
-  { key: 'temporada', label: 'Ano ou temporada' },
-  { key: 'marca', label: 'Marca' },
-  { key: 'uniforme', label: 'Uniforme ou série' },
-  { key: 'estado', label: 'Conservação' },
-];
-
-function getFilterValue(
-  item: Camisa,
-  key: keyof Omit<CollectionFilters, 'q' | 'marcada' | 'col'>,
-): string {
-  if (key === 'clube') return item.categoria === 'Clube' ? item.nome : '';
-  if (key === 'selecao') return item.categoria === 'Seleção' ? item.nome : '';
-  return String(item[key] ?? '');
+function getSearchableText(item: AcervoItem): string {
+  switch (item.categoria) {
+    case 'camisa':
+      return `${item.nome} ${item.temporada} ${item.modelo} ${item.marca} ${item.jogador} ${item.numero} ${item.tamanho} ${item.estado} ${item.observacoes}`.toLowerCase();
+    case 'card':
+      return `${item.nome} ${item.time} ${item.colecao} ${item.ano} ${item.numero} ${item.marca} ${item.estado} ${item.observacoes}`.toLowerCase();
+    case 'album':
+      return `${item.nome} ${item.competicao} ${item.ano} ${item.editora} ${item.faltam} ${item.repetidas} ${item.observacoes}`.toLowerCase();
+    case 'fotoJogador':
+      return `${item.nome} ${item.time} ${item.data} ${item.local} ${item.historia}`.toLowerCase();
+    case 'jogo':
+      return `${item.times} ${item.placar} ${item.competicao} ${item.data} ${item.estadioNome} ${item.comQuemFui} ${item.lembrancas}`.toLowerCase();
+    case 'estadio':
+      return `${item.nome} ${item.cidade} ${item.pais} ${item.observacoes}`.toLowerCase();
+  }
 }
 
 export function CollectionView({
@@ -52,40 +50,84 @@ export function CollectionView({
   onViewModeChange,
   onNavigate,
 }: CollectionViewProps) {
-  const optionsByKey = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const { key } of FILTER_KEYS) {
-      map[key] = Array.from(
-        new Set(items.map((x) => getFilterValue(x, key)).filter(Boolean)),
-      ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    }
-    return map;
-  }, [items]);
+  const scopedItems = useMemo(
+    () =>
+      filters.categoria ? items.filter((i) => i.categoria === filters.categoria) : items,
+    [items, filters.categoria],
+  );
+
+  const options = useMemo(() => {
+    const collect = (fn: (i: AcervoItem) => string) =>
+      Array.from(new Set(scopedItems.map(fn).map((s) => s.trim()).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'pt-BR'),
+      );
+
+    return {
+      ano: collect(getItemDisplayYear),
+      marca: collect(getItemBrand),
+      estado: collect(getItemCondition),
+      competicao: collect(getItemCompetition),
+      estadio: collect((i) => (i.categoria === 'jogo' ? i.estadioNome : '')),
+      pais: collect((i) => (i.categoria === 'estadio' ? i.pais : '')),
+    };
+  }, [scopedItems]);
 
   const filtered = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
-    return [...items]
+    return [...scopedItems]
       .sort((a, b) => (b.criado || 0) - (a.criado || 0))
-      .filter((x) => {
-        if (filters.col && normalizeItemKind(x.col) !== filters.col) return false;
-        if (q) {
-          const hay = `${x.nome} ${x.jogador} ${x.temporada} ${x.marca} ${x.pais} ${x.uniforme}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+      .filter((item) => {
+        if (filters.favOnly && !item.fav) return false;
+        if (q && !getSearchableText(item).includes(q)) return false;
+        if (filters.ano && getItemDisplayYear(item) !== filters.ano) return false;
+        if (filters.marca && getItemBrand(item) !== filters.marca) return false;
+        if (filters.estado && getItemCondition(item) !== filters.estado) return false;
+        if (filters.competicao && getItemCompetition(item) !== filters.competicao) return false;
+        if (filters.estadio && (item.categoria !== 'jogo' || item.estadioNome !== filters.estadio)) {
+          return false;
         }
-        for (const { key } of FILTER_KEYS) {
-          if (filters[key] && getFilterValue(x, key) !== filters[key]) return false;
+        if (filters.pais && (item.categoria !== 'estadio' || item.pais !== filters.pais)) {
+          return false;
         }
-        if (filters.marcada === 'fav' && !x.fav) return false;
-        if (filters.marcada === 'rara' && !x.rara) return false;
         return true;
       });
-  }, [items, filters]);
+  }, [scopedItems, filters]);
 
   const hasActiveFilters =
     Boolean(filters.q) ||
-    Boolean(filters.col) ||
-    Boolean(filters.marcada) ||
-    FILTER_KEYS.some(({ key }) => Boolean(filters[key]));
+    Boolean(filters.categoria) ||
+    filters.favOnly ||
+    Boolean(filters.ano) ||
+    Boolean(filters.marca) ||
+    Boolean(filters.estado) ||
+    Boolean(filters.competicao) ||
+    Boolean(filters.estadio) ||
+    Boolean(filters.pais);
+
+  const dropdownDefs: Array<{
+    key: 'ano' | 'marca' | 'estado' | 'competicao' | 'estadio' | 'pais';
+    label: string;
+  }> = [
+    { key: 'ano', label: 'Ano / temporada' },
+    { key: 'marca', label: 'Marca / editora' },
+    { key: 'estado', label: 'Conservação' },
+    { key: 'competicao', label: 'Competição' },
+    { key: 'estadio', label: 'Estádio' },
+    { key: 'pais', label: 'País' },
+  ];
+
+  const visibleDropdowns = dropdownDefs.filter(
+    (d) => options[d.key].length > 0 || Boolean(filters[d.key]),
+  );
+
+  const handleCategorySelect = (cat: '' | ItemCategory) => {
+    onFiltersChange({
+      ...EMPTY_FILTERS,
+      q: filters.q,
+      favOnly: filters.favOnly,
+      categoria: cat,
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -107,7 +149,7 @@ export function CollectionView({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8] transition-colors cursor-pointer whitespace-nowrap"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Limpar filtros</span>
+              <span>Limpar</span>
             </button>
           )}
 
@@ -146,9 +188,44 @@ export function CollectionView({
         </div>
       </div>
 
-      {/* Filter toolbar */}
+      {/* Category tabs */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoria">
+        <button
+          type="button"
+          onClick={() => handleCategorySelect('')}
+          aria-pressed={filters.categoria === ''}
+          className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+            filters.categoria === ''
+              ? 'bg-[#d9b45b] border-[#d9b45b] text-[#08101f]'
+              : 'bg-[#101b31] border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8]'
+          }`}
+        >
+          Todos ({items.length})
+        </button>
+        {ITEM_CATEGORIES.map((cat) => {
+          const count = items.filter((i) => i.categoria === cat).length;
+          const active = filters.categoria === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => handleCategorySelect(cat)}
+              aria-pressed={active}
+              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                active
+                  ? 'bg-[#d9b45b] border-[#d9b45b] text-[#08101f]'
+                  : 'bg-[#101b31] border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8]'
+              }`}
+            >
+              {CATEGORY_SHORT_LABELS[cat]} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search + favorite + dynamic dropdowns */}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2 lg:col-span-2">
+        <div className="relative sm:col-span-2">
           <Search
             className="w-4 h-4 text-[#93a0bd] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -157,51 +234,39 @@ export function CollectionView({
             type="search"
             value={filters.q}
             onChange={(e) => onFiltersChange({ ...filters, q: e.target.value })}
-            placeholder="Buscar nome, jogador, modelo ou ano"
+            placeholder="Buscar time, jogador, álbum, estádio, jogo…"
             aria-label="Buscar"
             className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] placeholder:text-[#93a0bd]/70 focus:border-[#d9b45b] focus:outline-none"
           />
         </div>
 
-        <select
-          aria-label="Tipo de item"
-          value={filters.col}
-          onChange={(e) =>
-            onFiltersChange({ ...filters, col: e.target.value as '' | ItemKind })
-          }
-          className="w-full px-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] focus:border-[#d9b45b] focus:outline-none"
+        <button
+          type="button"
+          onClick={() => onFiltersChange({ ...filters, favOnly: !filters.favOnly })}
+          aria-pressed={filters.favOnly}
+          className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+            filters.favOnly
+              ? 'bg-[#d9b45b]/15 border-[#d9b45b] text-[#d9b45b]'
+              : 'bg-[#101b31] border-[#233252] text-[#b8c2d9] hover:border-[#d9b45b] hover:text-[#eef1f8]'
+          }`}
         >
-          <option value="">Tipo de item: todos</option>
-          {ITEM_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {ITEM_KIND_LABELS[kind]}
-            </option>
-          ))}
-        </select>
+          <Star
+            className={`w-4 h-4 ${filters.favOnly ? 'fill-[#d9b45b]' : ''}`}
+            aria-hidden="true"
+          />
+          <span>Apenas favoritos</span>
+        </button>
 
-        <select
-          aria-label="Marcação"
-          value={filters.marcada}
-          onChange={(e) =>
-            onFiltersChange({ ...filters, marcada: e.target.value as CollectionFilters['marcada'] })
-          }
-          className="w-full px-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] focus:border-[#d9b45b] focus:outline-none"
-        >
-          <option value="">Marcação: todas</option>
-          <option value="fav">Favoritas</option>
-          <option value="rara">Raras</option>
-        </select>
-
-        {FILTER_KEYS.map(({ key, label }) => (
+        {visibleDropdowns.map((d) => (
           <select
-            key={key}
-            aria-label={label}
-            value={filters[key]}
-            onChange={(e) => onFiltersChange({ ...filters, [key]: e.target.value })}
+            key={d.key}
+            aria-label={d.label}
+            value={filters[d.key]}
+            onChange={(e) => onFiltersChange({ ...filters, [d.key]: e.target.value })}
             className="w-full px-3 py-2.5 text-sm bg-[#101b31] border border-[#233252] rounded-md text-[#eef1f8] focus:border-[#d9b45b] focus:outline-none"
           >
-            <option value="">{label}: todos</option>
-            {(optionsByKey[key] ?? []).map((opt) => (
+            <option value="">{d.label}: todos</option>
+            {options[d.key].map((opt) => (
               <option key={opt} value={opt}>
                 {opt}
               </option>
@@ -245,23 +310,25 @@ export function CollectionView({
         </div>
       ) : viewMode === 'list' ? (
         <div className="flex flex-col gap-3">
-          {filtered.map((camisa) => (
-            <JerseyCard
-              key={camisa.id}
-              camisa={camisa}
+          {filtered.map((item) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              allItems={items}
               viewMode="list"
-              onOpen={(id) => onNavigate(`camisa-${id}`)}
+              onOpen={(id) => onNavigate(`item-${id}`)}
             />
           ))}
         </div>
       ) : (
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((camisa) => (
-            <JerseyCard
-              key={camisa.id}
-              camisa={camisa}
+          {filtered.map((item) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              allItems={items}
               viewMode="grid"
-              onOpen={(id) => onNavigate(`camisa-${id}`)}
+              onOpen={(id) => onNavigate(`item-${id}`)}
             />
           ))}
         </div>

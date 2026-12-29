@@ -1,49 +1,48 @@
 import { ArrowRight, Plus } from 'lucide-react';
-import { brl } from '../lib/format';
 import {
-  type Camisa,
+  type AcervoItem,
+  CATEGORY_SHORT_LABELS,
   type CollectorProfile,
-  ITEM_KIND_LABELS,
-  ITEM_KINDS,
-  normalizeItemKind,
-} from '../types/collection';
-import { JerseyCard } from './JerseyCard';
+  getItemDisplayTitle,
+  ITEM_CATEGORIES,
+  type ItemCategory,
+} from '../types/acervo';
+import { ItemCard } from './ItemCard';
 
 interface DashboardViewProps {
-  profile: CollectorProfile | null;
-  items: Camisa[];
+  profile: CollectorProfile;
+  items: AcervoItem[];
   loading: boolean;
   onNavigate: (hash: string) => void;
+  onFilterCategory: (categoria: ItemCategory) => void;
 }
 
-export function DashboardView({ profile, items, loading, onNavigate }: DashboardViewProps) {
+export function DashboardView({
+  profile,
+  items,
+  loading,
+  onNavigate,
+  onFilterCategory,
+}: DashboardViewProps) {
   const recent = [...items].sort((a, b) => (b.criado || 0) - (a.criado || 0));
-  const raras = recent.filter((i) => i.rara);
-  const totalValor = items.reduce((acc, i) => acc + (Number(i.valor) || 0), 0);
+  const favorites = recent.filter((i) => i.fav);
 
-  const metrics: Array<{ label: string; value: string | number; isMoney?: boolean }> = [
-    { label: 'Total de itens', value: items.length },
-    ...ITEM_KINDS.map((kind) => ({
-      label: ITEM_KIND_LABELS[kind],
-      value: items.filter((i) => normalizeItemKind(i.col) === kind).length,
-    })),
-    { label: 'Raros', value: raras.length },
-    { label: 'Valor estimado', value: brl(totalValor), isMoney: true },
-  ];
+  const metrics = ITEM_CATEGORIES.map((cat) => ({
+    cat,
+    label: CATEGORY_SHORT_LABELS[cat],
+    value: items.filter((i) => i.categoria === cat).length,
+  }));
 
   return (
     <div className="space-y-8">
       <div className="space-y-2">
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-[#eef1f8]">
-          {profile?.nome ? `Acervo de ${profile.nome}` : 'Seu acervo'}
+          {profile.nome ? `Acervo de ${profile.nome}` : 'Meu Acervo'}
         </h1>
-        {profile?.bio ? (
-          <p className="text-[#93a0bd] text-base max-w-2xl leading-relaxed">{profile.bio}</p>
-        ) : (
-          <p className="text-[#93a0bd] text-base max-w-2xl leading-relaxed">
-            Catálogo pessoal de camisas de futebol, cards esportivos e miniaturas de carros.
-          </p>
-        )}
+        <p className="text-[#93a0bd] text-base max-w-2xl leading-relaxed">
+          {profile.bio ||
+            'Camisas de futebol, cards esportivos, álbuns de figurinhas, fotos com jogadores, jogos e estádios visitados.'}
+        </p>
       </div>
 
       {loading ? (
@@ -58,38 +57,46 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
       ) : (
         <div className="grid gap-3.5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
           {metrics.map((metric) => (
-            <div
-              key={metric.label}
-              className="bg-[#101b31] border border-[#233252] rounded-lg p-4 flex flex-col justify-between gap-1"
+            <button
+              key={metric.cat}
+              type="button"
+              onClick={() => onFilterCategory(metric.cat)}
+              className="text-left bg-[#101b31] border border-[#233252] hover:border-[#d9b45b] rounded-lg p-4 flex flex-col justify-between gap-1.5 transition-colors cursor-pointer"
             >
-              <span className="text-xs font-medium text-[#93a0bd]">{metric.label}</span>
+              <span className="text-xs font-medium text-[#93a0bd] truncate">{metric.label}</span>
               <p
-                className={`font-display font-bold text-[#d9b45b] tabular-nums leading-none ${
-                  metric.isMoney ? 'text-2xl' : 'text-3xl'
-                }`}
+                className="font-display text-3xl font-bold text-[#d9b45b] tabular-nums leading-none"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 {metric.value}
               </p>
-            </div>
+            </button>
           ))}
         </div>
       )}
 
       {!loading && items.length === 0 ? (
-        <div className="bg-[#101b31] border border-[#233252] rounded-xl p-10 text-center space-y-4">
-          <h2 className="text-2xl font-bold text-[#eef1f8]">Sua coleção está vazia</h2>
-          <p className="text-[#93a0bd] text-sm max-w-md mx-auto">
-            Comece cadastrando sua primeira camisa, card esportivo ou miniatura de carro.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('nova')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d9b45b] text-[#08101f] font-semibold text-sm rounded-md hover:bg-[#e6c675] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Cadastrar primeiro item</span>
-          </button>
+        <div className="bg-[#101b31] border border-[#233252] rounded-xl p-6 sm:p-10 text-center space-y-5">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-[#eef1f8]">Seu acervo está vazio</h2>
+            <p className="text-[#93a0bd] text-sm max-w-md mx-auto">
+              Escolha uma categoria abaixo para cadastrar seu primeiro item. Tudo fica salvo neste
+              navegador.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2.5 max-w-2xl mx-auto">
+            {ITEM_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => onNavigate(`nova-${cat}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-md bg-[#0c1528] border border-[#233252] text-[#eef1f8] hover:border-[#d9b45b] hover:text-[#d9b45b] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#d9b45b]" aria-hidden="true" />
+                <span>{CATEGORY_SHORT_LABELS[cat]}</span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -99,14 +106,14 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
             <p className="text-sm text-[#93a0bd]">
               Último adicionado:{' '}
               <a
-                href={`#camisa-${recent[0].id}`}
+                href={`#item-${recent[0].id}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate(`camisa-${recent[0].id}`);
+                  onNavigate(`item-${recent[0].id}`);
                 }}
                 className="font-semibold text-[#eef1f8] hover:text-[#d9b45b] transition-colors"
               >
-                {recent[0].nome} {recent[0].temporada}
+                {getItemDisplayTitle(recent[0])}
               </a>
             </p>
             <button
@@ -120,27 +127,29 @@ export function DashboardView({ profile, items, loading, onNavigate }: Dashboard
           </div>
 
           <section className="space-y-4">
-            <h2 className="text-2xl font-bold text-[#eef1f8]">Recém-cadastrados</h2>
+            <h2 className="text-2xl font-bold text-[#eef1f8]">Últimos itens adicionados</h2>
             <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-              {recent.slice(0, 4).map((camisa) => (
-                <JerseyCard
-                  key={camisa.id}
-                  camisa={camisa}
-                  onOpen={(id) => onNavigate(`camisa-${id}`)}
+              {recent.slice(0, 8).map((item) => (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  allItems={items}
+                  onOpen={(id) => onNavigate(`item-${id}`)}
                 />
               ))}
             </div>
           </section>
 
-          {raras.length > 0 && (
+          {favorites.length > 0 && (
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-[#eef1f8]">Itens raros</h2>
+              <h2 className="text-2xl font-bold text-[#eef1f8]">Favoritos</h2>
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                {raras.map((camisa) => (
-                  <JerseyCard
-                    key={camisa.id}
-                    camisa={camisa}
-                    onOpen={(id) => onNavigate(`camisa-${id}`)}
+                {favorites.slice(0, 4).map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    allItems={items}
+                    onOpen={(id) => onNavigate(`item-${id}`)}
                   />
                 ))}
               </div>

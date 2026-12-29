@@ -1,10 +1,17 @@
-import { Download, FileSpreadsheet, FileText, Loader2, Upload } from 'lucide-react';
+import {
+  Download,
+  FileSpreadsheet,
+  FileText,
+  HardDrive,
+  Loader2,
+  Upload,
+} from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
-import { type Camisa, type CollectorProfile, SCHEMA_LIMITS } from '../types/collection';
+import { type AcervoItem, type CollectorProfile, LIMITS } from '../types/acervo';
 
 interface ProfileViewProps {
-  profile: CollectorProfile | null;
-  items: Camisa[];
+  profile: CollectorProfile;
+  items: AcervoItem[];
   onSaveProfile: (nome: string, bio: string) => Promise<void>;
   onExportExcel: () => void;
   onExportPdf: () => void;
@@ -24,16 +31,16 @@ export function ProfileView({
   onExportBackup,
   onRestoreBackup,
 }: ProfileViewProps) {
-  const [nome, setNome] = useState(profile?.nome ?? '');
-  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [nome, setNome] = useState(profile.nome);
+  const [bio, setBio] = useState(profile.bio);
   const [saving, setSaving] = useState(false);
   const [exportingBackup, setExportingBackup] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
-    setNome(profile?.nome ?? '');
-    setBio(profile?.bio ?? '');
-  }, [profile?.nome, profile?.bio]);
+    setNome(profile.nome);
+    setBio(profile.bio);
+  }, [profile.nome, profile.bio]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -69,9 +76,10 @@ export function ProfileView({
   return (
     <div className="space-y-8 max-w-3xl">
       <div className="space-y-1">
-        <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Perfil do colecionador</h1>
-        <p className="text-sm text-[#93a0bd]">
-          Os dados ficam salvos neste navegador. Use o backup JSON para transferir ou guardar uma cópia.
+        <h1 className="text-4xl font-bold tracking-tight text-[#eef1f8]">Perfil e backup</h1>
+        <p className="text-sm text-[#93a0bd] inline-flex items-center gap-1.5">
+          <HardDrive className="w-4 h-4 text-[#d9b45b] shrink-0" aria-hidden="true" />
+          <span>Todos os itens e fotos ficam salvos neste navegador (IndexedDB), sem precisar de login.</span>
         </p>
       </div>
 
@@ -80,10 +88,10 @@ export function ProfileView({
         className="bg-[#101b31] border border-[#233252] rounded-xl p-6 space-y-4"
       >
         <label className="block text-xs font-medium text-[#93a0bd]">
-          Nome
+          Nome do colecionador
           <input
             type="text"
-            maxLength={SCHEMA_LIMITS.PROFILE_NOME_MAX}
+            maxLength={LIMITS.SHORT_MAX}
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             placeholder="Como deseja chamar seu acervo"
@@ -95,7 +103,7 @@ export function ProfileView({
           Sobre a coleção
           <textarea
             rows={3}
-            maxLength={SCHEMA_LIMITS.PROFILE_BIO_MAX}
+            maxLength={300}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             placeholder="Conte um pouco sobre seu foco de coleção…"
@@ -117,13 +125,28 @@ export function ProfileView({
 
       <section className="bg-[#101b31] border border-[#233252] rounded-xl p-6 space-y-5">
         <div className="space-y-1">
-          <h2 className="text-2xl font-bold text-[#eef1f8]">Exportar e backup</h2>
+          <h2 className="text-2xl font-bold text-[#eef1f8]">Backup e exportação</h2>
           <p className="text-sm text-[#93a0bd] tabular-nums">
-            {items.length} {items.length === 1 ? 'item cadastrado' : 'itens cadastrados'} pronto{items.length === 1 ? '' : 's'} para exportação.
+            {items.length} {items.length === 1 ? 'item salvo' : 'itens salvos'} neste navegador.
+            Baixe um arquivo de backup para guardar ou restaurar em outro aparelho.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={exportingBackup}
+            onClick={() => void handleBackupClick()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md bg-[#d9b45b] text-[#08101f] hover:bg-[#e6c675] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {exportingBackup ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>Baixar backup (.json)</span>
+          </button>
+
           <button
             type="button"
             onClick={onExportExcel}
@@ -140,20 +163,6 @@ export function ProfileView({
           >
             <FileText className="w-4 h-4 text-[#d9b45b]" aria-hidden="true" />
             <span>Exportar PDF</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={exportingBackup}
-            onClick={() => void handleBackupClick()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md bg-[#0c1528] border border-[#233252] text-[#eef1f8] hover:border-[#d9b45b] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {exportingBackup ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#d9b45b]" aria-hidden="true" />
-            ) : (
-              <Download className="w-4 h-4 text-[#d9b45b]" aria-hidden="true" />
-            )}
-            <span>Baixar backup</span>
           </button>
         </div>
 
@@ -177,7 +186,7 @@ export function ProfileView({
             </div>
           </label>
           <p className="text-xs text-[#93a0bd]/80">
-            Compatível com backups do Meu Acervo e da versão anterior do Camisa Collection.
+            Compatível com backups do Meu Acervo (v2) e da versão anterior.
           </p>
         </div>
       </section>

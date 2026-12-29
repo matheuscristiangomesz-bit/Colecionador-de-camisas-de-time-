@@ -28,7 +28,7 @@
     },
     "Camisa": {
       "title": "Camisa",
-      "description": "A football jersey entry in a collector's personal catalog.",
+      "description": "A collectible item (football jersey, sports card, or diecast car miniature) in a collector's personal catalog.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -37,6 +37,10 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "col": {
+          "type": "string",
+          "enum": ["Camisa", "Card", "Miniatura"]
+        },
         "nome": {
           "type": "string",
           "minLength": 1,
@@ -44,21 +48,19 @@
         },
         "categoria": {
           "type": "string",
-          "enum": ["Clube", "Seleção"]
+          "maxLength": 40
         },
         "pais": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 80
         },
         "temporada": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 80
         },
         "uniforme": {
           "type": "string",
-          "enum": ["Titular", "Reserva", "Terceiro"]
+          "maxLength": 80
         },
         "marca": {
           "type": "string",
@@ -71,19 +73,19 @@
         },
         "numero": {
           "type": "string",
-          "maxLength": 20
+          "maxLength": 40
         },
         "tamanho": {
           "type": "string",
-          "enum": ["PP", "P", "M", "G", "GG", "XG", "Infantil"]
+          "maxLength": 40
         },
         "estado": {
           "type": "string",
-          "enum": ["Nova com etiqueta", "Excelente", "Muito boa", "Boa", "Regular"]
+          "maxLength": 60
         },
         "tipo": {
           "type": "string",
-          "enum": ["Torcedor", "Jogador", "Retrô"]
+          "maxLength": 80
         },
         "ano": {
           "type": "string",
@@ -139,6 +141,7 @@
       },
       "required": [
         "ownerId",
+        "col",
         "nome",
         "categoria",
         "pais",
@@ -168,7 +171,7 @@
     },
     "CamisaFoto": {
       "title": "CamisaFoto",
-      "description": "Compressed JPEG image data URL stored separately from jersey list documents for read efficiency.",
+      "description": "Compressed JPEG image data URL stored separately from collection item list documents for read efficiency.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -206,11 +209,11 @@
     },
     "/users/{userId}/camisas/{camisaId}": {
       "schema": "Camisa",
-      "description": "Personal football jersey collection entries scoped strictly to the owning user."
+      "description": "Personal collection entries (camisas, cards, miniaturas) scoped strictly to the owning user."
     },
     "/users/{userId}/fotos/{fotoId}": {
       "schema": "CamisaFoto",
-      "description": "Compressed JPEG photos attached to jerseys, stored separately for fast list queries."
+      "description": "Compressed JPEG photos attached to collection items, stored separately for fast list queries."
     }
   }
 }
