@@ -90,7 +90,7 @@ export function ItemPlaceholder({
         </svg>
       )}
 
-      <span className="text-[11px] text-[#93a0bd]/80 mt-1">Sem foto</span>
+      <span className="text-[11px] text-[#c8c3b6]/70 mt-1.5 tracking-[0.06em]">Sem foto</span>
     </div>
   );
 }

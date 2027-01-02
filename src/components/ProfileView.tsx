@@ -12,6 +12,8 @@ import { type AcervoItem, type CollectorProfile, LIMITS } from '../types/acervo'
 interface ProfileViewProps {
   profile: CollectorProfile;
   items: AcervoItem[];
+  reduceMotion: boolean;
+  onToggleReduceMotion: () => void;
   onSaveProfile: (nome: string, bio: string) => Promise<void>;
   onExportExcel: () => void;
   onExportPdf: () => void;
@@ -20,11 +22,13 @@ interface ProfileViewProps {
 }
 
 const INPUT_CLASS =
-  'w-full mt-1.5 px-3 py-2.5 text-sm bg-[#0c1528] border border-[#233252] rounded-md text-[#eef1f8] placeholder:text-[#93a0bd]/60 focus:border-[#d9b45b] focus:outline-none';
+  'w-full mt-1.5 px-3 py-2.5 text-sm bg-[#0c1528] border border-[#233252] rounded-md text-[#eef1f8] placeholder:text-[#93a0bd]/60 focus:border-[#d4af55] focus:outline-none';
 
 export function ProfileView({
   profile,
   items,
+  reduceMotion,
+  onToggleReduceMotion,
   onSaveProfile,
   onExportExcel,
   onExportPdf,
@@ -189,6 +193,27 @@ export function ProfileView({
             Compatível com backups do Meu Acervo (v2) e da versão anterior.
           </p>
         </div>
+      </section>
+
+      <section className="bg-[#0b1222] border border-[#d4af55]/30 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1 max-w-lg">
+          <h2 className="text-2xl font-semibold text-[#f2eee4]">Animações do museu</h2>
+          <p className="text-sm text-[#c8c3b6]">
+            Ative para deixar as transições entre o saguão, as salas e as peças totalmente instantâneas.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onToggleReduceMotion}
+          aria-pressed={reduceMotion}
+          className={`px-4 py-2.5 text-sm font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap min-h-[42px] ${
+            reduceMotion
+              ? 'bg-[#d4af55] border-[#d4af55] text-[#140f06]'
+              : 'bg-[#0e1627] border-[#26344f] text-[#f2eee4] hover:border-[#d4af55]'
+          }`}
+        >
+          {reduceMotion ? 'Animações reduzidas: ativado' : 'Reduzir animações'}
+        </button>
       </section>
     </div>
   );

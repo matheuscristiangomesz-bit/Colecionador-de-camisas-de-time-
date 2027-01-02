@@ -195,6 +195,7 @@ export const EMPTY_FILTERS: AcervoFilters = {
 
 export type AppRoute =
   | { view: 'painel' }
+  | { view: 'sala'; categoria: ItemCategory }
   | { view: 'colecao' }
   | { view: 'nova'; presetCategory?: ItemCategory }
   | { view: 'editar'; id: string }
